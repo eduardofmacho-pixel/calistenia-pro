@@ -1,0 +1,1977 @@
+﻿<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b0f14" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>Calistenia Pro - Control de Peso</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js para evolución de peso -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            appbg: '#0b0f14',
+            card: '#141b23',
+            elevated: '#1b2530',
+            line: '#24303e',
+            emerald: {
+              accent: '#10b981',
+              neon: '#34d399',
+            },
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #0b0f14;
+      color: #f1f5f9;
+      font-family: 'Inter', system-ui, sans-serif;
+      overscroll-behavior-y: contain;
+    }
+
+    .pb-safe-nav { padding-bottom: calc(5.4rem + env(safe-area-inset-bottom, 0px)); }
+    .bottom-nav-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
+
+    .timer-ring-progress {
+      transition: stroke-dashoffset 0.25s linear, stroke 0.3s ease;
+      transform: rotate(-90deg);
+      transform-origin: 50% 50%;
+    }
+
+    @keyframes heartbeat {
+      0%, 100% { transform: scale(1); }
+      15% { transform: scale(1.24); }
+      30% { transform: scale(1.0); }
+      45% { transform: scale(1.16); }
+      70% { transform: scale(1.0); }
+    }
+    .heart-beating {
+      animation: heartbeat var(--beat-duration, 1s) infinite ease-in-out;
+      transform-origin: center;
+    }
+
+    @keyframes alertZ5 {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+      50% { box-shadow: 0 0 22px 2px rgba(239, 68, 68, 0.5); }
+    }
+    .z5-pulse-border {
+      animation: alertZ5 1.1s infinite ease-in-out;
+      border-color: #ef4444 !important;
+    }
+
+    @keyframes toastIn {
+      from { transform: translate(-50%, 16px); opacity: 0; }
+      to { transform: translate(-50%, 0); opacity: 1; }
+    }
+    .toast-animate { animation: toastIn 0.2s ease-out forwards; }
+  </style>
+<link rel='stylesheet' href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'/><script src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'></script>  
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+</head>
+<body class="min-h-screen bg-appbg text-slate-100 antialiased">
+
+  <div class="mx-auto min-h-screen max-w-md flex flex-col relative bg-appbg">
+
+    <!-- ===================================== -->
+    <!-- CABECERA SUPERIOR MÓVIL               -->
+    <!-- ===================================== -->
+    <header class="sticky top-0 z-30 bg-appbg/95 backdrop-blur-md border-b border-line px-3 py-2.5 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center text-emerald-400 shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 2L3 14h7l-1 8 10-12h-7l1-8z"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm font-extrabold tracking-tight leading-none truncate">Calistenia <span class="text-emerald-400">Pro</span></h1>
+          <p class="text-[10px] text-slate-400 font-medium mt-0.5 truncate">Control de Peso</p>
+        </div>
+      </div>
+
+      <!-- Botones rápidos: Banda BLE, Spotify, Instalar App -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="header-btn-ble" title="Conectar banda cardíaca BLE"
+          class="px-2 py-1.5 rounded-xl bg-elevated border border-line text-[11px] font-bold text-slate-200 active:scale-95 transition flex items-center gap-1">
+          <span id="header-ble-dot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+          <span id="header-ble-label">Banda</span>
+        </button>
+
+        <button id="header-btn-spotify" title="Conectar cuenta de Spotify"
+          class="px-2 py-1.5 rounded-xl bg-elevated border border-line text-[11px] font-bold text-slate-200 active:scale-95 transition flex items-center gap-1 max-w-[92px]">
+          <span id="header-spotify-icon" class="w-2.5 h-2.5 rounded-full bg-[#1DB954] shrink-0"></span>
+          <img id="header-spotify-avatar" class="w-4 h-4 rounded-full object-cover hidden shrink-0" alt="Spotify" />
+          <span id="header-spotify-label" class="truncate">Spotify</span>
+        </button>
+
+        <button id="btn-install-pwa" title="Instalar aplicación"
+          class="px-2 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-[10px] font-extrabold text-emerald-300 active:scale-95 transition">
+          Instalar
+        </button>
+      </div>
+    </header>
+
+    <!-- ===================================== -->
+    <!-- CONTENIDO PRINCIPAL (4 PESTAÑAS)      -->
+    <!-- ===================================== -->
+    <main class="flex-1 px-3.5 pt-3.5 pb-safe-nav overflow-y-auto space-y-4">
+
+      <!-- PESTAÑA 1: ENTRENAR -->
+      <section id="tab-train" class="space-y-3.5">
+
+        <!-- Tarjeta de estadísticas del día -->
+        <div class="rounded-2xl bg-card border border-line p-4 shadow-lg">
+          <div class="flex items-start justify-between mb-3">
+            <div>
+              <span class="text-[10px] uppercase tracking-wider font-bold text-emerald-400">Resumen del Día</span>
+              <div class="flex items-baseline gap-1.5 mt-0.5">
+                <span id="stat-current-weight" class="text-3xl font-black tracking-tight text-white">83.0</span>
+                <span class="text-xs text-slate-400 font-semibold">kg</span>
+                <span class="text-xs text-slate-500">· Meta <strong id="stat-goal-weight" class="text-slate-200">75.0 kg</strong></span>
+              </div>
+            </div>
+            <span id="stat-streak-badge" class="px-2.5 py-1 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-extrabold">
+              🔥 0 días
+            </span>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 pt-3 border-t border-line">
+            <div class="rounded-xl bg-elevated/70 p-2.5 text-center">
+              <p id="stat-kcal-today" class="text-lg font-black text-emerald-400">0</p>
+              <p class="text-[10px] text-slate-400 font-semibold uppercase">kcal hoy</p>
+            </div>
+            <div class="rounded-xl bg-elevated/70 p-2.5 text-center">
+              <p id="stat-min-today" class="text-lg font-black text-white">0</p>
+              <p class="text-[10px] text-slate-400 font-semibold uppercase">min hoy</p>
+            </div>
+            <div class="rounded-xl bg-elevated/70 p-2.5 text-center">
+              <p id="stat-sessions-total" class="text-lg font-black text-sky-400">0</p>
+              <p class="text-[10px] text-slate-400 font-semibold uppercase">sesiones</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Panel de Banda Cardíaca (BLE) -->
+        <div id="hr-panel-card" class="rounded-2xl bg-card border border-line p-4 transition-all">
+          <div class="flex items-start justify-between gap-2 mb-3">
+            <div class="flex items-center gap-3">
+              <div class="w-12 h-12 rounded-2xl bg-elevated border border-line flex items-center justify-center shrink-0">
+                <svg id="panel-heart-icon" class="w-7 h-7 text-slate-500 transition-colors" fill="currentColor" viewBox="0 0 24 24">
+                  <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+                </svg>
+              </div>
+              <div>
+                <div class="flex items-baseline gap-1.5 flex-wrap">
+                  <span id="panel-bpm-value" class="text-3xl font-black tabular-nums leading-none text-white">--</span>
+                  <span class="text-xs font-bold text-slate-400 uppercase">bpm</span>
+                  <span id="panel-zone-badge" class="px-2 py-0.5 rounded-md text-[10px] font-black bg-elevated text-slate-400">SIN FC</span>
+                </div>
+                <div class="flex items-center gap-2 mt-1 flex-wrap">
+                  <span id="panel-hr-status" class="text-[11px] font-semibold text-slate-400">Banda desconectada</span>
+                  <span id="panel-battery-badge" class="hidden text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">🔋 --%</span>
+                </div>
+              </div>
+            </div>
+            <div class="text-right shrink-0">
+              <span class="text-[10px] font-bold text-slate-500 uppercase block">FC Máx</span>
+              <span id="panel-hrmax-label" class="text-xs font-extrabold text-emerald-300">175 lpm</span>
+            </div>
+          </div>
+
+          <!-- Barra de intensidad Z1-Z5 -->
+          <div class="mb-3">
+            <div class="flex justify-between text-[10px] font-bold text-slate-500 mb-1">
+              <span>Z1</span><span>Z2</span><span>Z3</span><span>Z4</span><span class="text-red-400">Z5</span>
+            </div>
+            <div class="w-full h-2.5 rounded-full bg-appbg border border-line overflow-hidden relative flex">
+              <div class="w-1/5 h-full bg-sky-500/30"></div>
+              <div class="w-1/5 h-full bg-emerald-500/30"></div>
+              <div class="w-1/5 h-full bg-yellow-400/30"></div>
+              <div class="w-1/5 h-full bg-orange-500/30"></div>
+              <div class="w-1/5 h-full bg-red-500/30"></div>
+              <div id="panel-zone-marker" class="absolute top-0 bottom-0 w-1.5 bg-white rounded-full shadow transition-all duration-300" style="left:0%; opacity:0;"></div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button id="panel-btn-ble" class="h-11 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-xs font-extrabold uppercase tracking-wide flex items-center justify-center gap-1.5 active:scale-95 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6.5 6.5l11 11L12 23V1l5.5 5.5-11 11"/>
+              </svg>
+              <span id="panel-btn-ble-text">Conectar Banda</span>
+            </button>
+            <button id="panel-btn-sim" class="h-11 rounded-xl bg-elevated border border-line text-slate-200 text-xs font-extrabold uppercase tracking-wide flex items-center justify-center gap-1.5 active:scale-95 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 12h4l3-8 4 16 3-8h4"/>
+              </svg>
+              <span id="panel-btn-sim-text">Simular FC</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Panel de Spotify (OAuth 2.0 + PKCE) -->
+        <div class="rounded-2xl bg-card border border-line p-4">
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div id="spotify-avatar-wrap" class="w-11 h-11 rounded-full bg-[#1DB954]/15 border border-[#1DB954]/40 flex items-center justify-center shrink-0 overflow-hidden">
+                <svg id="spotify-default-icon" class="w-6 h-6 text-[#1DB954]" fill="currentColor" viewBox="0 0 24 24">
+                  <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.59 14.42c-.18.3-.56.39-.86.21-2.36-1.44-5.33-1.77-8.83-.97-.34.08-.68-.13-.76-.47-.08-.34.13-.68.47-.76 3.83-.88 7.12-.5 9.77 1.12.3.18.39.56.21.87zm1.22-2.72c-.23.37-.71.49-1.08.26-2.7-1.66-6.82-2.14-10.01-1.17-.42.13-.86-.11-.99-.53-.13-.42.11-.86.53-.99 3.65-1.11 8.18-.57 11.29 1.34.37.23.49.71.26 1.09zm.11-2.83C14.68 8.95 9.35 8.77 6.26 9.71c-.5.15-1.03-.13-1.18-.63-.15-.5.13-1.03.63-1.18 3.55-1.08 9.45-.87 13.17 1.34.45.27.6.85.33 1.3-.27.45-.85.6-1.29.33z"/>
+                </svg>
+                <img id="spotify-profile-img" class="w-full h-full object-cover hidden" alt="Perfil Spotify" />
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <h3 id="spotify-profile-name" class="text-sm font-extrabold text-white truncate">Spotify</h3>
+                  <span id="spotify-status-badge" class="hidden px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-[#1DB954]/20 text-[#1DB954] border border-[#1DB954]/40">Premium / Conectado</span>
+                </div>
+                <p id="spotify-profile-sub" class="text-[11px] text-slate-400 truncate">Conecta tu cuenta vía OAuth 2.0 + PKCE</p>
+              </div>
+            </div>
+            <button id="panel-btn-spotify" class="shrink-0 px-3 h-10 rounded-xl bg-[#1DB954] text-black text-xs font-black active:scale-95 transition">
+              Conectar Spotify
+            </button>
+          </div>
+        </div>
+          <div id="spotify-player-box" class="hidden pt-3 border-t border-line space-y-2.5 mt-3">
+            <div class="flex items-center gap-2.5 bg-elevated/80 border border-line rounded-xl p-2.5">
+              <img id="sp-track-art" src="https://placehold.co" alt="Caratula" class="w-12 h-12 rounded-lg object-cover shrink-0 bg-appbg" />
+              <div class="min-w-0 flex-1">
+                <p id="sp-track-name" class="text-xs font-extrabold text-white truncate">Sin reproduccion activa</p>
+                <p id="sp-track-artist" class="text-[11px] text-slate-400 truncate">Abre Spotify o elige una playlist</p>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button id="sp-btn-prev" title="Anterior" class="w-8 h-8 rounded-lg bg-card border border-line text-slate-200 flex items-center justify-center active:scale-90">⏮</button>
+                <button id="sp-btn-play" title="Play / Pausa" class="w-9 h-9 rounded-lg bg-[#1DB954] text-black font-black flex items-center justify-center active:scale-90">▶</button>
+                <button id="sp-btn-next" title="Siguiente" class="w-8 h-8 rounded-lg bg-card border border-line text-slate-200 flex items-center justify-center active:scale-90">⏭</button>
+              </div>
+            </div>
+            <div class="grid grid-cols-12 gap-1.5">
+              <select id="sp-playlist-select" class="col-span-6 h-9 rounded-xl bg-elevated border border-line px-2 text-[11px] font-semibold text-slate-200">
+                <option value="">Mis Playlists...</option>
+              </select>
+              <select id="sp-device-select" class="col-span-4 h-9 rounded-xl bg-elevated border border-line px-2 text-[11px] font-semibold text-slate-200">
+                <option value="">Dispositivo...</option>
+              </select>
+              <button id="sp-btn-refresh" title="Actualizar" class="col-span-2 h-9 rounded-xl bg-elevated border border-line text-xs font-bold text-[#1DB954]">↻</button>
+              <select id="sp-track-select" class="hidden col-span-12 h-9 rounded-xl bg-elevated border border-[#1DB954]/40 px-2.5 text-[11px] font-semibold text-white focus:outline-none focus:border-[#1DB954]">
+                <option value="">Elegir cancion de la playlist...</option>
+              </select>
+            </div>
+          </div>
+
+        <!-- Selector de intensidad rápida -->
+        <div class="rounded-2xl bg-card border border-line p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-200">Intensidad Rápida</h2>
+            <span id="intensity-label" class="text-[11px] font-bold text-emerald-400">40s / 20s · 3 series</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <button data-preset="beginner" class="preset-btn py-2.5 rounded-xl text-xs font-bold border transition bg-elevated border-line text-slate-300">
+              Principiante<span class="block text-[10px] font-normal opacity-75">30s / 30s</span>
+            </button>
+            <button data-preset="intermediate" class="preset-btn py-2.5 rounded-xl text-xs font-bold border transition bg-emerald-500 text-black border-emerald-500">
+              Intermedio<span class="block text-[10px] font-semibold opacity-80">40s / 20s</span>
+            </button>
+            <button data-preset="advanced" class="preset-btn py-2.5 rounded-xl text-xs font-bold border transition bg-elevated border-line text-slate-300">
+              Avanzado<span class="block text-[10px] font-normal opacity-75">50s / 10s</span>
+            </button>
+          </div>
+
+          <button id="btn-start-main" class="w-full h-13 py-3.5 mt-1 rounded-2xl bg-gradient-to-r from-emerald-500 to-emerald-400 text-black font-black text-sm uppercase tracking-wider shadow-lg shadow-emerald-500/20 active:scale-[0.98] transition flex items-center justify-center gap-2">INICIAR CALISTENIA</button><button id="btn-open-gps" class="w-full h-12 py-3 mt-2 rounded-2xl bg-orange-500/20 border border-orange-500/40 text-orange-300 font-black text-xs uppercase tracking-wider active:scale-[0.98] transition">GPS OUTDOOR · CAMINAR / TROTAR / CORRER / BICI</button></div>
+      </section>
+
+      <!-- PESTAÑA 2: RUTINAS -->
+      <section id="tab-routines" class="hidden space-y-3">
+        <div>
+          <h2 class="text-base font-black text-white">4 Circuitos sin Equipo</h2>
+          <p class="text-xs text-slate-400">Toca cada ejercicio para desplegar su técnica correcta</p>
+        </div>
+        <div id="routines-list" class="space-y-3"></div>
+      </section>
+
+      <!-- PESTAÑA 3: PROGRESO -->
+      <section id="tab-progress" class="hidden space-y-3.5">
+        <!-- Registro peso, cintura y FC Máx -->
+        <div class="rounded-2xl bg-card border border-line p-4 space-y-3">
+          <h2 class="text-sm font-extrabold uppercase tracking-wider text-white">Registrar Progreso</h2>
+          <form id="form-progress" class="grid grid-cols-12 gap-2">
+            <div class="col-span-4">
+              <label class="text-[10px] font-bold uppercase text-slate-400 block mb-1">Peso (kg)</label>
+              <input id="input-weight" type="number" step="0.1" min="35" max="250" required placeholder="82.5"
+                class="w-full h-10 rounded-xl bg-elevated border border-line px-2.5 text-sm font-bold text-white focus:outline-none focus:border-emerald-400" />
+            </div>
+            <div class="col-span-4">
+              <label class="text-[10px] font-bold uppercase text-slate-400 block mb-1">Cintura (cm)</label>
+              <input id="input-waist" type="number" step="0.5" min="50" max="180" placeholder="Opcional"
+                class="w-full h-10 rounded-xl bg-elevated border border-line px-2.5 text-sm font-bold text-white focus:outline-none focus:border-emerald-400" />
+            </div>
+            <div class="col-span-4">
+              <label class="text-[10px] font-bold uppercase text-slate-400 block mb-1">Fecha</label>
+              <input id="input-date" type="date" required
+                class="w-full h-10 rounded-xl bg-elevated border border-line px-1.5 text-[11px] font-semibold text-white focus:outline-none focus:border-emerald-400" />
+            </div>
+            <div class="col-span-12">
+              <button type="submit" class="w-full h-11 rounded-xl bg-emerald-500 text-black font-black text-xs uppercase tracking-wider active:scale-95 transition">
+                Guardar Registro
+              </button>
+            </div>
+          </form>
+
+          <!-- FC Máx editable -->
+          <div class="pt-3 border-t border-line flex items-center justify-between gap-2">
+            <div>
+              <p class="text-xs font-bold text-slate-200">FC Máxima (lpm)</p>
+              <p class="text-[10px] text-slate-400">Por defecto 175 lpm (45 años) para zonas Z1–Z5</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <input id="input-hr-max" type="number" min="120" max="220" value="175"
+                class="w-20 h-10 rounded-xl bg-elevated border border-line px-2 text-sm font-black text-center text-emerald-400 focus:outline-none focus:border-emerald-400" />
+              <button id="btn-save-hrmax" class="h-10 px-3 rounded-xl bg-elevated border border-line text-xs font-bold text-white active:scale-95">OK</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Gráfica Chart.js -->
+        <div class="rounded-2xl bg-card border border-line p-4">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-200">Evolución del Peso</h3>
+            <span id="chart-delta-badge" class="text-[11px] font-bold text-emerald-400">0.0 kg</span>
+          </div>
+          <div class="relative w-full h-52">
+            <canvas id="weight-chart"></canvas>
+          </div>
+        </div>
+
+        <!-- Calculadora de déficit calórico y meta -->
+        <div class="rounded-2xl bg-card border border-line p-4 space-y-3">
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-200">Meta de Peso &amp; Déficit Calórico</h3>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-[10px] font-bold uppercase text-slate-400 block mb-1">Meta (kg)</label>
+              <input id="input-goal-weight" type="number" step="0.1" min="40" max="200" value="75.0"
+                class="w-full h-10 rounded-xl bg-elevated border border-line px-2.5 text-sm font-bold text-emerald-400 focus:outline-none focus:border-emerald-400" />
+            </div>
+            <div>
+              <label class="text-[10px] font-bold uppercase text-slate-400 block mb-1">Déficit diario (kcal)</label>
+              <input id="input-deficit" type="number" step="50" min="150" max="1000" value="500"
+                class="w-full h-10 rounded-xl bg-elevated border border-line px-2.5 text-sm font-bold text-white focus:outline-none focus:border-emerald-400" />
+            </div>
+          </div>
+          <button id="btn-calc-goal" class="w-full h-10 rounded-xl bg-elevated border border-emerald-500/40 text-emerald-300 text-xs font-bold uppercase active:scale-95 transition">
+            Actualizar Meta y Calcular
+          </button>
+          <p id="deficit-result" class="text-xs text-slate-300 bg-elevated/70 rounded-xl p-2.5 border border-line"></p>
+        </div>
+
+        <!-- Tabla de registros con eliminar -->
+        <div class="rounded-2xl bg-card border border-line p-4">
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-200 mb-2.5">Tabla de Registros</h3>
+          <div id="weight-table-list" class="space-y-2 max-h-64 overflow-y-auto pr-1"></div>
+        </div>
+      </section>
+
+      <!-- PESTAÑA 4: HISTORIAL -->
+      <section id="tab-history" class="hidden space-y-3.5">
+        <div class="rounded-2xl bg-card border border-line p-4">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-extrabold uppercase tracking-wider text-white">Bitácora de Sesiones</h2>
+            <span id="history-count-badge" class="text-[11px] font-bold text-emerald-400">0 sesiones</span>
+          </div>
+          <div id="history-sessions-list" class="space-y-2.5 max-h-80 overflow-y-auto pr-1"></div>
+        </div>
+
+        <div class="rounded-2xl bg-card border border-line p-4 space-y-2.5">
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-200">Respaldo JSON</h3>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btn-export-json" class="h-11 rounded-xl bg-elevated border border-emerald-500/40 text-emerald-300 font-bold text-xs uppercase active:scale-95">
+              Exportar JSON
+            </button>
+            <label class="h-11 rounded-xl bg-elevated border border-line text-slate-200 font-bold text-xs uppercase flex items-center justify-center cursor-pointer active:scale-95">
+              Importar JSON
+              <input id="input-import-json" type="file" accept="application/json" class="hidden" />
+            </label>
+          </div>
+          <button id="btn-reset-data" class="w-full h-11 rounded-xl bg-red-500/15 border border-red-500/40 text-red-400 font-bold text-xs uppercase active:scale-95 mt-1">
+            Reiniciar Datos
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <!-- ===================================== -->
+    <!-- NAVEGACIÓN INFERIOR FIJA (4 PESTAÑAS) -->
+    <!-- ===================================== -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md z-40 bg-card/95 backdrop-blur-lg border-t border-line bottom-nav-safe">
+      <div class="grid grid-cols-4 h-16">
+        <button data-tab="train" class="nav-btn flex flex-col items-center justify-center gap-1 text-emerald-400">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 2L3 14h7l-1 8 10-12h-7l1-8z"/></svg>
+          <span class="text-[10px] font-bold">Entrenar</span>
+        </button>
+        <button data-tab="routines" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-400">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10"/></svg>
+          <span class="text-[10px] font-bold">Rutinas</span>
+        </button>
+        <button data-tab="progress" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-400">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 19h16M7 16V10M12 16V6M17 16v-4"/></svg>
+          <span class="text-[10px] font-bold">Progreso</span>
+        </button>
+        <button data-tab="history" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-400">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l3 2"/></svg>
+          <span class="text-[10px] font-bold">Historial</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- ===================================== -->
+    <!-- REPRODUCTOR DE ENTRENAMIENTO OVERLAY  -->
+    <!-- ===================================== -->
+    <div id="workout-player" class="hidden fixed inset-0 z-50 bg-appbg flex flex-col max-w-md mx-auto">
+      <div class="px-4 py-3 border-b border-line bg-card flex items-center justify-between gap-2">
+        <button id="btn-close-player" class="w-9 h-9 rounded-xl bg-elevated border border-line flex items-center justify-center text-slate-200 active:scale-95">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+        </button>
+        <div class="text-center min-w-0 flex-1">
+          <p id="player-routine-title" class="text-xs font-extrabold text-white truncate">Quema Grasa Metabólica</p>
+          <p id="player-round-info" class="text-[10px] font-bold text-emerald-400">Ej. 1/5 · Serie 1/3</p>
+        </div>
+        <button id="player-btn-sim" class="px-2.5 h-9 rounded-xl bg-elevated border border-line text-[10px] font-extrabold text-slate-200 active:scale-95">
+          Sim FC
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto px-4 py-3 flex flex-col items-center justify-between gap-3">
+        <div class="text-center">
+          <span id="timer-phase-badge" class="inline-block px-4 py-1 rounded-full text-xs font-black uppercase tracking-widest bg-emerald-500/15 text-emerald-300 mb-1.5">LISTO</span>
+          <h2 id="timer-ex-name" class="text-xl font-black text-white leading-tight">Jumping Jacks</h2>
+          <p id="timer-ex-tip" class="text-xs text-slate-400 mt-1 max-w-xs mx-auto"></p>
+        </div>
+
+        <!-- Temporizador circular SVG -->
+        <div class="relative w-52 h-52 flex items-center justify-center shrink-0">
+          <svg class="w-full h-full" viewBox="0 0 220 220">
+            <circle cx="110" cy="110" r="96" stroke="#1b2530" stroke-width="14" fill="none" />
+            <circle id="timer-ring" class="timer-ring-progress" cx="110" cy="110" r="96" stroke="#10b981" stroke-width="14" stroke-linecap="round" fill="none" stroke-dasharray="603.19" stroke-dashoffset="0" />
+          </svg>
+          <div class="absolute inset-0 flex flex-col items-center justify-center">
+            <span id="timer-display" class="text-6xl font-black tabular-nums leading-none text-white">40</span>
+            <span class="text-[11px] font-bold text-slate-400 uppercase tracking-widest mt-1">seg</span>
+            <span id="timer-kcal-live" class="text-xs font-extrabold text-emerald-300 mt-2 px-2.5 py-0.5 rounded-md bg-emerald-500/15">~0 kcal</span>
+          </div>
+        </div>
+
+        <!-- Widget FC en vivo con barra de tendencia y alerta Z5 -->
+        <div id="player-hr-card" class="w-full rounded-2xl bg-card border border-line p-3 transition-all">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <div class="flex items-center gap-2.5">
+              <div class="w-10 h-10 rounded-xl bg-elevated border border-line flex items-center justify-center">
+                <svg id="player-heart-icon" class="w-6 h-6 text-slate-500" fill="currentColor" viewBox="0 0 24 24">
+                  <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+                </svg>
+              </div>
+              <div>
+                <div class="flex items-baseline gap-1.5">
+                  <span id="player-bpm-value" class="text-2xl font-black tabular-nums text-white">--</span>
+                  <span class="text-[10px] font-bold text-slate-400 uppercase">bpm</span>
+                  <span id="player-zone-badge" class="px-1.5 py-0.5 rounded text-[10px] font-black bg-elevated text-slate-400">SIN FC</span>
+                </div>
+                <p id="player-hr-source" class="text-[10px] text-slate-400">Sin banda conectada</p>
+              </div>
+            </div>
+            <label class="flex items-center gap-1 text-[10px] font-bold text-slate-300 cursor-pointer">
+              <input id="toggle-z5-alert" type="checkbox" checked class="w-3.5 h-3.5 accent-[#ef4444]" />
+              Alerta Z5
+            </label>
+          </div>
+          <!-- Mini gráfica de tendencia en vivo -->
+          <div id="player-hr-trend" class="w-full h-11 bg-appbg rounded-lg border border-line px-1.5 py-1 flex items-end justify-between gap-[3px]"></div>
+        </div>
+
+        <div class="w-full rounded-xl bg-elevated/80 border border-line px-3 py-2 flex items-center justify-between text-xs">
+          <div class="min-w-0">
+            <span class="text-[9px] uppercase font-bold text-slate-500 block">Siguiente ejercicio</span>
+            <span id="timer-next-name" class="font-bold text-slate-200 truncate block">--</span>
+          </div>
+          <span id="timer-kcal-method" class="text-[10px] font-bold text-emerald-400 shrink-0 ml-2">MET</span>
+        </div>
+      </div>
+
+              <div id="player-spotify-bar" class="hidden w-full rounded-xl bg-card border border-[#1DB954]/40 px-3 py-2 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-2 h-2 rounded-full bg-[#1DB954] shrink-0"></span>
+            <p id="sp-mini-track" class="text-[11px] font-bold text-white truncate">Spotify listo</p>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button id="sp-mini-prev" class="w-7 h-7 rounded-lg bg-elevated text-xs text-white">⏮</button>
+            <button id="sp-mini-play" class="w-7 h-7 rounded-lg bg-[#1DB954] text-xs font-black text-black">▶</button>
+            <button id="sp-mini-next" class="w-7 h-7 rounded-lg bg-elevated text-xs text-white">⏭</button>
+          </div>
+        </div>
+
+      <!-- Controles inferiores reproductor -->
+      <div class="px-4 py-3 border-t border-line bg-card bottom-nav-safe space-y-2">
+        <div class="grid grid-cols-3 gap-2">
+          <button id="btn-timer-toggle" class="col-span-2 h-12 rounded-xl bg-emerald-500 text-black font-black text-sm uppercase tracking-wider active:scale-95 transition">
+            Iniciar
+          </button>
+          <button id="btn-timer-skip" class="h-12 rounded-xl bg-elevated border border-line text-slate-200 font-bold text-xs uppercase active:scale-95 transition">
+            Saltar
+          </button>
+        </div>
+        <button id="btn-timer-finish" class="w-full h-10 rounded-xl bg-elevated/80 border border-emerald-500/40 text-emerald-300 font-bold text-xs uppercase active:scale-95 transition">
+          Terminar y Guardar Sesión
+        </button>
+      </div>
+    </div>
+
+    <!-- ===================================== -->
+    <!-- MODAL DE SPOTIFY (OAUTH 2.0 + PKCE)   -->
+    <!-- ===================================== -->
+    <div id="spotify-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="w-full max-w-sm rounded-2xl bg-card border border-line p-5 space-y-3.5 shadow-2xl">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-black text-white">Conectar Spotify</h3>
+          <button id="spotify-modal-close" class="text-slate-400 hover:text-white text-lg leading-none">✕</button>
+        </div>
+        <p class="text-xs text-slate-400 leading-relaxed">
+          Autenticación real <strong class="text-slate-200">Authorization Code + PKCE (SHA-256)</strong> sin servidor backend.
+        </p>
+
+        <div>
+                    <div class="flex items-center justify-between mb-1">
+            <label class="text-[10px] font-bold uppercase text-slate-400">Client ID de Spotify</label>
+            <button id="btn-clear-client-id" type="button" class="text-[10px] font-bold text-[#1DB954] hover:underline">Usar otro ID</button>
+          </div>
+          <input id="spotify-client-id" type="text" placeholder="Pega tu Client ID aqui"
+            class="w-full h-10 rounded-xl bg-elevated border border-line px-3 text-xs font-mono text-white focus:outline-none focus:border-[#1DB954]" />
+          <details class="mt-2 rounded-xl bg-elevated/70 border border-line p-2.5 text-[11px] text-slate-300">
+            <summary class="font-bold text-[#1DB954] cursor-pointer select-none">¿Cómo conectar otra cuenta? (Ver 2 opciones)</summary>
+            <div class="mt-2 space-y-2.5 text-slate-400 leading-relaxed">
+              <div>
+                <p class="font-bold text-slate-200">Opción 1: Cuenta autorizada (Más rápida)</p>
+                <p>Si el administrador ya agregó tu correo de Spotify en su panel (<strong class="text-amber-300">requiere cuenta Spotify Premium</strong> para controlar la música), <strong class="text-slate-200">no cambies el Client ID</strong> de arriba; solo toca <strong class="text-emerald-400">Iniciar sesión con Spotify</strong>.</p>
+              </div>
+              <div class="pt-2 border-t border-line/70">
+                <p class="font-bold text-slate-200">Opción 2: Crear tu propio Client ID</p>
+                <ol class="list-decimal pl-4 mt-1 space-y-1">
+                  <li>Entra a <strong class="text-slate-200">developer.spotify.com</strong> con tu cuenta Spotify Premium.</li>
+                  <li>Toca <strong class="text-slate-200">Create app</strong> y ponle un nombre (ej. <em>Calistenia</em>).</li>
+                  <li>En <strong class="text-slate-200">Redirect URIs</strong> pega la URL de arriba (con <code class="text-emerald-400">/</code> al final), toca <strong class="text-slate-200">Add</strong>, marca <strong class="text-slate-200">Web API</strong> y dale <strong class="text-slate-200">Save</strong>.</li>
+                  <li>Entra a <strong class="text-slate-200">Settings</strong>, copia tu <strong class="text-slate-200">Client ID</strong>, toca <strong class="text-[#1DB954]">Usar otro ID</strong> arriba y pégalo.</li>
+                </ol>
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <div>
+          <label class="text-[10px] font-bold uppercase text-slate-400 block mb-1">Redirect URI (auto-detectada)</label>
+          <div class="flex gap-1.5">
+            <input id="spotify-redirect-uri" type="text" readonly
+              class="flex-1 h-10 rounded-xl bg-appbg border border-line px-2.5 text-[10px] text-slate-300" />
+            <button id="btn-copy-redirect" class="px-3 h-10 rounded-xl bg-elevated border border-line text-[11px] font-bold text-emerald-300 active:scale-95">
+              Copiar
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-2 pt-1">
+          <button id="btn-spotify-login-pkce" class="w-full h-11 rounded-xl bg-[#1DB954] text-black font-black text-xs uppercase tracking-wide active:scale-95 transition">
+            Iniciar sesión con Spotify
+          </button>
+          <button id="btn-spotify-demo" class="w-full h-10 rounded-xl bg-elevated border border-[#1DB954]/50 text-[#1DB954] font-bold text-xs uppercase active:scale-95 transition">
+            Probar modo Demo
+          </button>
+          <button id="btn-spotify-logout" class="hidden w-full h-10 rounded-xl bg-red-500/15 border border-red-500/40 text-red-400 font-bold text-xs uppercase active:scale-95 transition">
+            Desconectar Spotify
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal genérico (sin alert/confirm) -->
+    <div id="custom-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="w-full max-w-xs rounded-2xl bg-card border border-line p-5 text-center shadow-2xl">
+        <h3 id="modal-title" class="text-base font-extrabold text-white mb-1.5">Aviso</h3>
+        <p id="modal-body" class="text-xs text-slate-400 mb-4 leading-relaxed"></p>
+        <div id="modal-actions" class="grid grid-cols-2 gap-2">
+          <button id="modal-cancel" class="h-10 rounded-xl bg-elevated border border-line text-slate-200 text-xs font-bold">Cancelar</button>
+          <button id="modal-confirm" class="h-10 rounded-xl bg-emerald-500 text-black text-xs font-black">Aceptar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-card border border-emerald-500/50 text-white text-xs font-bold shadow-xl whitespace-nowrap toast-animate">
+      Listo
+    </div>
+  </div>
+
+  <script>
+    /*************************************************************************
+     * CALISTENIA PRO - CONTROL DE PESO (PWA + BLE + SPOTIFY PKCE)
+     *************************************************************************/
+    const STORAGE_KEY = 'calistenia_pro_pwa_v3';
+
+    const ROUTINES = [
+      {
+        id: 'quema-grasa',
+        title: 'Quema Grasa Metabólica',
+        subtitle: 'HIIT cuerpo completo',
+        met: 9.5,
+        badge: 'QUEMA',
+        exercises: [
+          { name: 'Jumping Jacks', tip: 'Abre piernas y brazos al ritmo, aterrizando suave sobre las puntas.' },
+          { name: 'Sentadillas dinámicas', tip: 'Cadera atrás, pecho erguido y rodillas alineadas con los pies.' },
+          { name: 'Flexiones de brazos', tip: 'Cuerpo recto y codos a 45° respecto al tronco.' },
+          { name: 'Mountain Climbers', tip: 'Desde plancha alta, lleva rodillas al pecho de forma alterna.' },
+          { name: 'Burpees controlados', tip: 'Sentadilla, plancha, vuelve arriba y salto suave.' },
+        ],
+      },
+      {
+        id: 'core',
+        title: 'Abdomen y Core',
+        subtitle: 'Fuerza y estabilidad central',
+        met: 6.5,
+        badge: 'CORE',
+        exercises: [
+          { name: 'Crunches controlados', tip: 'Despega escápulas exhalando arriba sin tirar del cuello.' },
+          { name: 'Elevaciones de piernas', tip: 'Mantén la zona lumbar pegada al suelo durante todo el recorrido.' },
+          { name: 'Plancha frontal', tip: 'Antebrazos apoyados, abdomen y glúteos firmes.' },
+          { name: 'Tijeras en suelo', tip: 'Alterna piernas estiradas a pocos centímetros del piso.' },
+          { name: 'Hollow body hold', tip: 'Hombros y talones ligeramente elevados con el core activo.' },
+        ],
+      },
+      {
+        id: 'fuerza',
+        title: 'Fuerza y Tono',
+        subtitle: 'Resistencia muscular sin equipo',
+        met: 8.0,
+        badge: 'FUERZA',
+        exercises: [
+          { name: 'Estocadas alternas', tip: 'Paso largo al frente bajando la rodilla trasera controlada.' },
+          { name: 'Fondos en silla', tip: 'Manos firmes en el borde de una silla, baja controlando hombros.' },
+          { name: 'Puente de glúteos', tip: 'Empuja con talones y sostén 1 segundo arriba.' },
+          { name: 'Flexiones lentas', tip: 'Bajada de 2 segundos y subida firme.' },
+          { name: 'Plancha toque de hombros', tip: 'Toca el hombro opuesto evitando balancear la cadera.' },
+        ],
+      },
+      {
+        id: 'hiit-bajo',
+        title: 'Cardio HIIT Bajo Impacto',
+        subtitle: 'Cuida tus articulaciones',
+        met: 7.4,
+        badge: 'BAJO IMPACTO',
+        exercises: [
+          { name: 'Marcha rodillas altas', tip: 'Sube rodillas a la altura de la cadera sin saltar.' },
+          { name: 'Sentadilla paso lateral', tip: 'Paso lateral y sentadilla manteniendo espalda recta.' },
+          { name: 'Boxeo de sombra', tip: 'Golpes rápidos al frente rotando suavemente hombros.' },
+          { name: 'Plancha estática', tip: 'Respira constante manteniendo el cuerpo en línea recta.' },
+          { name: 'Jumping Jack sin salto', tip: 'Abre una pierna al costado mientras elevas ambos brazos.' },
+        ],
+      },
+    ];
+
+    const PRESETS = {
+      beginner: { label: 'Principiante', workSec: 30, restSec: 30, rounds: 3 },
+      intermediate: { label: 'Intermedio', workSec: 40, restSec: 20, rounds: 3 },
+      advanced: { label: 'Avanzado', workSec: 50, restSec: 10, rounds: 4 },
+    };
+
+    function getTodayISO() {
+      return new Date().toISOString().split('T')[0];
+    }
+
+    function getDefaultState() {
+      return {
+        initialWeight: 83.0,
+        goalWeight: 75.0,
+        deficit: 500,
+        hrMax: 175,
+        age: 45,
+        z5Alert: true,
+        preset: 'intermediate',
+        workSec: 40,
+        restSec: 20,
+        rounds: 3,
+        activeRoutineId: 'quema-grasa',
+        weights: [{ date: getTodayISO(), weight: 83.0, waist: null }],
+        workouts: [],
+        spotify: {
+          clientId: '2a1f47873d2c402e979f650d87a21d78',
+          accessToken: '',
+          refreshToken: '',
+          expiresAt: 0,
+          isDemo: false,
+          profile: null,
+        },
+      };
+    }
+
+    let state = loadState();
+    let weightChart = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return getDefaultState();
+        const p = JSON.parse(raw);
+        return {
+          ...getDefaultState(),
+          ...p,
+          spotify: { ...getDefaultState().spotify, ...(p.spotify || {}) },
+        };
+      } catch (e) {
+        return getDefaultState();
+      }
+    }
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    }
+
+    function getCurrentWeight() {
+      if (!state.weights.length) return state.initialWeight;
+      const sorted = [...state.weights].sort((a, b) => a.date.localeCompare(b.date));
+      return Number(sorted[sorted.length - 1].weight);
+    }
+
+    // Toast & Modal
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    let modalCb = null;
+    function openModal(title, body, onConfirm, confirmText = 'Aceptar', alertOnly = false) {
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-body').textContent = body;
+      document.getElementById('modal-confirm').textContent = confirmText;
+      document.getElementById('modal-cancel').classList.toggle('hidden', alertOnly);
+      document.getElementById('modal-actions').className = alertOnly ? 'grid grid-cols-1' : 'grid grid-cols-2 gap-2';
+      modalCb = onConfirm;
+      document.getElementById('custom-modal').classList.remove('hidden');
+    }
+    document.getElementById('modal-cancel').addEventListener('click', () => {
+      document.getElementById('custom-modal').classList.add('hidden');
+      modalCb = null;
+    });
+    document.getElementById('modal-confirm').addEventListener('click', () => {
+      document.getElementById('custom-modal').classList.add('hidden');
+      if (modalCb) modalCb();
+      modalCb = null;
+    });
+
+    // Audio & Vibración
+    let audioCtx = null;
+    function playBeep(freq = 880, dur = 0.14, type = 'sine', vol = 0.18) {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + dur);
+      } catch (e) {}
+    }
+
+    function vibrate(pattern) {
+      if (navigator.vibrate) {
+        try { navigator.vibrate(pattern); } catch (e) {}
+      }
+    }
+
+    // PWA Install Prompt
+    let deferredInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+    });
+    document.getElementById('btn-install-pwa').addEventListener('click', async () => {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+      } else {
+        openModal(
+          'Instalar App en Android',
+          'En Google Chrome toca el menú ⋮ (arriba a la derecha) y elige "Agregar a la pantalla principal" para usar Calistenia Pro como app nativa.',
+          null, 'Entendido', true
+        );
+      }
+    });
+
+    // =========================================================================
+    // MÓDULO BANDA CARDÍACA (WEB BLUETOOTH API 0x180D / 0x2A37 + SIMULADOR)
+    // =========================================================================
+    const MAX_TREND = 22;
+    const hr = {
+      source: 'none', // 'none' | 'BLE' | 'Simulada'
+      device: null,
+      deviceName: '',
+      battery: null,
+      bpm: 0,
+      trend: [],
+      simTimer: null,
+      lastZ5Alert: 0,
+      sessionSum: 0,
+      sessionCount: 0,
+      sessionMax: 0,
+      sessionSource: 'N/A',
+    };
+
+    function getHRZone(bpm) {
+      if (!bpm || bpm <= 0) {
+        return { zone: 0, name: 'SIN FC', pct: 0, badge: 'bg-elevated text-slate-400', color: '#475569', heart: 'text-slate-500' };
+      }
+      const pct = Math.round((bpm / state.hrMax) * 100);
+      if (pct < 60) return { zone: 1, name: 'Z1 · Suave', pct, badge: 'bg-sky-500/20 text-sky-300', color: '#38bdf8', heart: 'text-sky-400' };
+      if (pct < 70) return { zone: 2, name: 'Z2 · Grasa', pct, badge: 'bg-emerald-500/20 text-emerald-300', color: '#34d399', heart: 'text-emerald-400' };
+      if (pct < 80) return { zone: 3, name: 'Z3 · Aeróbica', pct, badge: 'bg-yellow-400/20 text-yellow-200', color: '#facc15', heart: 'text-yellow-300' };
+      if (pct < 90) return { zone: 4, name: 'Z4 · Umbral', pct, badge: 'bg-orange-500/20 text-orange-300', color: '#fb923c', heart: 'text-orange-400' };
+      return { zone: 5, name: 'Z5 · Máxima', pct, badge: 'bg-red-500/25 text-red-300', color: '#ef4444', heart: 'text-red-500' };
+    }
+
+    function parseHR(dataView) {
+      const flags = dataView.getUint8(0);
+      const is16 = (flags & 0x01) !== 0;
+      return is16 ? dataView.getUint16(1, true) : dataView.getUint8(1);
+    }
+
+    function onNewBPM(bpm, source) {
+      if (!bpm || bpm < 30 || bpm > 240) return;
+      hr.bpm = bpm;
+      hr.source = source;
+      hr.trend.push(bpm);
+      if (hr.trend.length > MAX_TREND) hr.trend.shift();
+
+      if (timerState.running) {
+        hr.sessionSum += bpm;
+        hr.sessionCount += 1;
+        if (bpm > hr.sessionMax) hr.sessionMax = bpm;
+        hr.sessionSource = source;
+      }
+
+      const z = getHRZone(bpm);
+      if (z.zone === 5 && state.z5Alert && Date.now() - hr.lastZ5Alert > 6000) {
+        hr.lastZ5Alert = Date.now();
+        playBeep(960, 0.14, 'square', 0.15);
+        setTimeout(() => playBeep(960, 0.14, 'square', 0.15), 180);
+        vibrate([120, 60, 120]);
+      }
+
+      updateHRUI();
+      if (timerState.running) updateTimerUI();
+    }
+
+    async function toggleBLE() {
+      if (hr.source === 'BLE' && hr.device?.gatt?.connected) {
+        hr.device.gatt.disconnect();
+        return;
+      }
+      if (!navigator.bluetooth) {
+        openModal(
+          'Web Bluetooth no disponible',
+          'Tu navegador no soporta conexión Bluetooth BLE. Abre la app en Google Chrome para Android sobre HTTPS o localhost.',
+          null, 'Entendido', true
+        );
+        return;
+      }
+      if (hr.simTimer) stopSim();
+
+      try {
+        showToast('Buscando banda cardíaca...');
+        const device = await navigator.bluetooth.requestDevice({
+          filters: [{ services: ['heart_rate'] }],
+          optionalServices: ['battery_service'],
+        });
+        hr.device = device;
+        hr.deviceName = device.name || 'Banda BLE';
+        device.addEventListener('gattserverdisconnected', () => {
+          hr.source = 'none';
+          hr.bpm = 0;
+          hr.battery = null;
+          showToast('Banda desconectada');
+          updateHRUI();
+        });
+
+        const server = await device.gatt.connect();
+        const hrSvc = await server.getPrimaryService('heart_rate');
+        const hrChar = await hrSvc.getCharacteristic('heart_rate_measurement');
+        await hrChar.startNotifications();
+        hrChar.addEventListener('characteristicvaluechanged', (e) => {
+          onNewBPM(parseHR(e.target.value), 'BLE');
+        });
+
+        try {
+          const batSvc = await server.getPrimaryService('battery_service');
+          const batChar = await batSvc.getCharacteristic('battery_level');
+          const batVal = await batChar.readValue();
+          hr.battery = batVal.getUint8(0);
+        } catch (e) {
+          hr.battery = null;
+        }
+
+        hr.source = 'BLE';
+        showToast(`Conectada: ${hr.deviceName}`);
+        updateHRUI();
+      } catch (e) {
+        if (e?.name !== 'NotFoundError') showToast('Error al conectar banda BLE');
+      }
+    }
+
+    function startSim() {
+      if (hr.source === 'BLE' && hr.device?.gatt?.connected) hr.device.gatt.disconnect();
+      hr.source = 'Simulada';
+      hr.bpm = 114;
+      hr.trend = [106, 109, 112, 114];
+      onNewBPM(hr.bpm, 'Simulada');
+      hr.simTimer = setInterval(() => {
+        const target = timerState.running && timerState.phase === 'work'
+          ? Math.min(state.hrMax - 2, 152 + Math.floor(Math.random() * 18))
+          : 118 + Math.floor(Math.random() * 20);
+        const step = target > hr.bpm ? Math.ceil(Math.random() * 4) : -Math.ceil(Math.random() * 3);
+        onNewBPM(Math.max(70, Math.min(state.hrMax + 4, hr.bpm + step)), 'Simulada');
+      }, 1200);
+      showToast('Simulación de FC iniciada');
+      updateHRUI();
+    }
+
+    function stopSim() {
+      clearInterval(hr.simTimer);
+      hr.simTimer = null;
+      if (hr.source === 'Simulada') {
+        hr.source = 'none';
+        hr.bpm = 0;
+      }
+      updateHRUI();
+    }
+
+    function toggleSim() {
+      if (hr.simTimer) {
+        stopSim();
+        showToast('Simulación detenida');
+      } else {
+        startSim();
+      }
+    }
+
+    function renderTrendBars() {
+      const el = document.getElementById('player-hr-trend');
+      if (!el) return;
+      const padded = [...Array(Math.max(0, MAX_TREND - hr.trend.length)).fill(0), ...hr.trend];
+      const minB = 60;
+      const maxB = Math.max(180, state.hrMax + 5);
+      el.innerHTML = padded.map(v => {
+        if (v <= 0) return `<div class="flex-1 rounded-sm bg-elevated/60" style="height:14%"></div>`;
+        const h = Math.max(16, Math.min(100, Math.round(((v - minB) / (maxB - minB)) * 100)));
+        return `<div class="flex-1 rounded-sm transition-all duration-300" style="height:${h}%; background:${getHRZone(v).color};"></div>`;
+      }).join('');
+    }
+
+    function updateHRUI() {
+      const isBLE = hr.source === 'BLE';
+      const isSim = hr.source === 'Simulada';
+      const active = isBLE || isSim;
+      const z = getHRZone(hr.bpm);
+      const beatSec = active && hr.bpm ? (60 / hr.bpm).toFixed(2) : '1';
+
+      document.getElementById('header-ble-dot').className = isBLE
+        ? 'w-2 h-2 rounded-full bg-emerald-400'
+        : (isSim ? 'w-2 h-2 rounded-full bg-yellow-400' : 'w-2 h-2 rounded-full bg-slate-500');
+      document.getElementById('header-ble-label').textContent = active ? `${hr.bpm} bpm` : 'Banda';
+
+      document.getElementById('hr-panel-card').classList.toggle('z5-pulse-border', active && z.zone === 5);
+      document.getElementById('player-hr-card').classList.toggle('z5-pulse-border', active && z.zone === 5);
+
+      const pHeart = document.getElementById('panel-heart-icon');
+      pHeart.setAttribute('class', `w-7 h-7 transition-colors ${z.heart} ${active ? 'heart-beating' : ''}`);
+      pHeart.style.setProperty('--beat-duration', `${beatSec}s`);
+
+      const plHeart = document.getElementById('player-heart-icon');
+      plHeart.setAttribute('class', `w-6 h-6 transition-colors ${z.heart} ${active ? 'heart-beating' : ''}`);
+      plHeart.style.setProperty('--beat-duration', `${beatSec}s`);
+
+      document.getElementById('panel-bpm-value').textContent = active && hr.bpm ? hr.bpm : '--';
+      document.getElementById('player-bpm-value').textContent = active && hr.bpm ? hr.bpm : '--';
+
+      const pb = document.getElementById('panel-zone-badge');
+      pb.textContent = z.name;
+      pb.className = `px-2 py-0.5 rounded-md text-[10px] font-black ${z.badge}`;
+      const plb = document.getElementById('player-zone-badge');
+      plb.textContent = z.name;
+      plb.className = `px-1.5 py-0.5 rounded text-[10px] font-black ${z.badge}`;
+
+      document.getElementById('panel-hr-status').textContent = isBLE ? `Conectada: ${hr.deviceName}` : (isSim ? 'Simulando FC en vivo' : 'Banda desconectada');
+      document.getElementById('player-hr-source').textContent = isBLE ? `${hr.deviceName} · BLE` : (isSim ? 'Simulación activa' : 'Sin banda conectada');
+
+      const batEl = document.getElementById('panel-battery-badge');
+      if (isBLE && hr.battery !== null) {
+        batEl.textContent = `🔋 ${hr.battery}%`;
+        batEl.classList.remove('hidden');
+      } else {
+        batEl.classList.add('hidden');
+      }
+
+      document.getElementById('panel-hrmax-label').textContent = `${state.hrMax} lpm`;
+      const marker = document.getElementById('panel-zone-marker');
+      if (active && hr.bpm > 0) {
+        marker.style.left = `${Math.max(2, Math.min(97, ((z.pct - 50) / 50) * 100))}%`;
+        marker.style.opacity = '1';
+      } else {
+        marker.style.opacity = '0';
+      }
+
+      document.getElementById('panel-btn-ble-text').textContent = isBLE ? 'Desconectar' : 'Conectar Banda';
+      document.getElementById('panel-btn-sim-text').textContent = isSim ? 'Detener Sim' : 'Simular FC';
+      document.getElementById('player-btn-sim').textContent = isSim ? 'Det. Sim' : 'Sim FC';
+      renderTrendBars();
+    }
+
+    document.getElementById('header-btn-ble').addEventListener('click', toggleBLE);
+    document.getElementById('panel-btn-ble').addEventListener('click', toggleBLE);
+    document.getElementById('panel-btn-sim').addEventListener('click', toggleSim);
+    document.getElementById('player-btn-sim').addEventListener('click', toggleSim);
+
+    // =========================================================================
+    // MÓDULO SPOTIFY (OAUTH 2.0 + PKCE + MODO DEMO)
+    // =========================================================================
+    function randomString(len = 64) {
+      const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~';
+      const arr = new Uint8Array(len);
+      crypto.getRandomValues(arr);
+      return Array.from(arr, x => chars[x % chars.length]).join('');
+    }
+
+    async function sha256Base64Url(plain) {
+      const enc = new TextEncoder().encode(plain);
+      const digest = await crypto.subtle.digest('SHA-256', enc);
+      return btoa(String.fromCharCode(...new Uint8Array(digest)))
+        .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function openSpotifyModal() {
+      document.getElementById('spotify-client-id').value = state.spotify.clientId || '';
+      document.getElementById('spotify-redirect-uri').value = window.location.origin + window.location.pathname;
+      const connected = Boolean(state.spotify.profile);
+      document.getElementById('btn-spotify-logout').classList.toggle('hidden', !connected);
+      document.getElementById('spotify-modal').classList.remove('hidden');
+    }
+
+    document.getElementById('header-btn-spotify').addEventListener('click', openSpotifyModal);
+    document.getElementById('panel-btn-spotify').addEventListener('click', openSpotifyModal);
+    document.getElementById('spotify-modal-close').addEventListener('click', () => {
+      document.getElementById('spotify-modal').classList.add('hidden');
+    });
+
+    document.getElementById('btn-copy-redirect').addEventListener('click', () => {
+      const inp = document.getElementById('spotify-redirect-uri');
+      inp.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      showToast('Redirect URI copiada');
+    });
+
+    document.getElementById('btn-spotify-login-pkce').addEventListener('click', async () => {
+      const clientId = document.getElementById('spotify-client-id').value.trim();
+      if (!clientId) {
+        showToast('Ingresa tu Client ID de Spotify');
+        return;
+      }
+      state.spotify.clientId = clientId;
+      saveState();
+
+      const redirectUri = window.location.origin + window.location.pathname;
+      const verifier = randomString(64);
+      const challenge = await sha256Base64Url(verifier);
+      localStorage.setItem('spotify_pkce_verifier', verifier);
+
+      const params = new URLSearchParams({
+        client_id: clientId,
+        response_type: 'code',
+        redirect_uri: redirectUri,
+        code_challenge_method: 'S256',
+        code_challenge: challenge,
+        scope: 'user-read-private user-read-email user-read-playback-state user-modify-playback-state user-read-currently-playing playlist-read-private playlist-read-collaborative',
+      });
+      window.location.href = `https://accounts.spotify.com/authorize?${params.toString()}`;
+    });
+
+    document.getElementById('btn-spotify-demo').addEventListener('click', () => {
+      state.spotify.isDemo = true;
+      state.spotify.profile = {
+        display_name: 'Carlos Fit',
+        product: 'premium',
+        avatar: 'https://placehold.co/96x96/10b981/0b0f14?text=CF',
+      };
+      saveState();
+      updateSpotifyUI();
+      document.getElementById('spotify-modal').classList.add('hidden');
+      showToast('Spotify Demo conectado');
+    });
+
+    document.getElementById('btn-spotify-logout').addEventListener('click', () => {
+      state.spotify.accessToken = '';
+      state.spotify.refreshToken = '';
+      state.spotify.expiresAt = 0;
+      state.spotify.isDemo = false;
+      state.spotify.profile = null;
+      saveState();
+      updateSpotifyUI();
+      document.getElementById('spotify-modal').classList.add('hidden');
+      showToast('Spotify desconectado');
+    });
+
+    async function handleSpotifyCallback() {
+      const params = new URLSearchParams(window.location.search);
+      const code = params.get('code');
+      if (!code || !state.spotify.clientId) return;
+      const verifier = localStorage.getItem('spotify_pkce_verifier');
+      if (!verifier) return;
+
+      try {
+        const redirectUri = window.location.origin + window.location.pathname;
+        const body = new URLSearchParams({
+          grant_type: 'authorization_code',
+          code,
+          redirect_uri: redirectUri,
+          client_id: state.spotify.clientId,
+          code_verifier: verifier,
+        });
+        const res = await fetch('https://accounts.spotify.com/api/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body,
+        });
+        const data = await res.json();
+        if (data.access_token) {
+          state.spotify.accessToken = data.access_token;
+          state.spotify.refreshToken = data.refresh_token || '';
+          state.spotify.expiresAt = Date.now() + (data.expires_in || 3600) * 1000;
+          state.spotify.isDemo = false;
+          const profRes = await fetch('https://api.spotify.com/v1/me', {
+            headers: { Authorization: `Bearer ${data.access_token}` },
+          });
+          const prof = await profRes.json();
+          state.spotify.profile = {
+            display_name: prof.display_name || 'Usuario Spotify',
+            product: prof.product || 'free',
+            avatar: prof.images?.[0]?.url || 'https://placehold.co/96x96/1DB954/0b0f14?text=S',
+          };
+          saveState();
+          showToast('¡Spotify conectado!'); setTimeout(() => { syncSpotifyPlayback(); loadSpotifyListsAndDevices(); }, 300);
+        }
+      } catch (e) {
+        showToast('No se pudo completar OAuth con Spotify');
+      } finally {
+        window.history.replaceState({}, document.title, window.location.pathname);
+        localStorage.removeItem('spotify_pkce_verifier');
+        updateSpotifyUI();
+      }
+    }
+
+    function updateSpotifyUI() {
+      const p = state.spotify.profile;
+      const hIcon = document.getElementById('header-spotify-icon');
+      const hAv = document.getElementById('header-spotify-avatar');
+      const hLbl = document.getElementById('header-spotify-label');
+      const pDef = document.getElementById('spotify-default-icon');
+      const pImg = document.getElementById('spotify-profile-img');
+      const pName = document.getElementById('spotify-profile-name');
+      const pSub = document.getElementById('spotify-profile-sub');
+      const pBadge = document.getElementById('spotify-status-badge');
+      const pBtn = document.getElementById('panel-btn-spotify');
+
+      if (p) {
+        hIcon.classList.add('hidden');
+        hAv.src = p.avatar;
+        hAv.classList.remove('hidden');
+        hLbl.textContent = p.display_name;
+
+        pDef.classList.add('hidden');
+        pImg.src = p.avatar;
+        pImg.classList.remove('hidden');
+        pName.textContent = p.display_name;
+        pSub.textContent = state.spotify.isDemo ? 'Modo Demo activo' : 'Cuenta vinculada vía PKCE';
+        pBadge.classList.remove('hidden');
+        pBtn.textContent = 'Perfil';
+      } else {
+        hIcon.classList.remove('hidden');
+        hAv.classList.add('hidden');
+        hLbl.textContent = 'Spotify';
+
+        pDef.classList.remove('hidden');
+        pImg.classList.add('hidden');
+        pName.textContent = 'Spotify';
+        pSub.textContent = 'Conecta tu cuenta vía OAuth 2.0 + PKCE';
+        pBadge.classList.add('hidden');
+        pBtn.textContent = 'Conectar Spotify';
+      }
+    }
+
+    // =========================================================================
+    // CÁLCULO CALÓRICO (FÓRMULA KEYTEL / METs)
+    // =========================================================================
+    function calcCalories(routine, sec, avgHR) {
+      const min = sec / 60;
+      const w = getCurrentWeight();
+      if (avgHR && avgHR > 60 && min > 0) {
+        const perMin = Math.max(2, (-55.0969 + 0.6309 * avgHR + 0.1988 * w + 0.2017 * (state.age || 45)) / 4.184);
+        return { kcal: Math.round(perMin * min), method: 'Keytel FC' };
+      }
+      return { kcal: Math.round(routine.met * w * (sec / 3600)), method: 'MET' };
+    }
+
+    // =========================================================================
+    // NAVEGACIÓN & RENDERIZADO DE PESTAÑAS
+    // =========================================================================
+    function switchTab(id) {
+      document.querySelectorAll('main > section').forEach(s => s.classList.add('hidden'));
+      document.getElementById(`tab-${id}`).classList.remove('hidden');
+      document.querySelectorAll('.nav-btn').forEach(b => {
+        const act = b.dataset.tab === id;
+        b.classList.toggle('text-emerald-400', act);
+        b.classList.toggle('text-slate-400', !act);
+      });
+      if (id === 'routines') renderRoutines();
+      if (id === 'progress') renderProgress();
+      if (id === 'history') renderHistory();
+    }
+    document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+
+    function getStreakDays() {
+      const days = new Set(state.workouts.map(w => w.date));
+      let streak = 0;
+      const d = new Date();
+      while (days.has(d.toISOString().split('T')[0])) {
+        streak++;
+        d.setDate(d.getDate() - 1);
+      }
+      return streak;
+    }
+
+    function renderTrain() {
+      const today = getTodayISO();
+      const todayWks = state.workouts.filter(w => w.date === today);
+      const kcalToday = todayWks.reduce((s, w) => s + (w.calories || 0), 0);
+      const minToday = Math.round(todayWks.reduce((s, w) => s + (w.durationSec || 0), 0) / 60);
+
+      document.getElementById('stat-current-weight').textContent = getCurrentWeight().toFixed(1);
+      document.getElementById('stat-goal-weight').textContent = `${state.goalWeight.toFixed(1)} kg`;
+      document.getElementById('stat-kcal-today').textContent = Math.round(kcalToday);
+      document.getElementById('stat-min-today').textContent = minToday;
+      document.getElementById('stat-sessions-total').textContent = state.workouts.length;
+      document.getElementById('stat-streak-badge').textContent = `🔥 ${getStreakDays()} días`;
+
+      document.getElementById('intensity-label').textContent = `${state.workSec}s / ${state.restSec}s · ${state.rounds} series`;
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        const act = btn.dataset.preset === state.preset;
+        btn.className = act
+          ? 'preset-btn py-2.5 rounded-xl text-xs font-bold border transition bg-emerald-500 text-black border-emerald-500'
+          : 'preset-btn py-2.5 rounded-xl text-xs font-bold border transition bg-elevated border-line text-slate-300';
+      });
+    }
+
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const p = PRESETS[btn.dataset.preset];
+        if (!p) return;
+        state.preset = btn.dataset.preset;
+        state.workSec = p.workSec;
+        state.restSec = p.restSec;
+        state.rounds = p.rounds;
+        saveState();
+        renderTrain();
+        showToast(`Intensidad: ${p.label} (${p.workSec}s/${p.restSec}s)`);
+      });
+    });
+
+    document.getElementById('btn-start-main').addEventListener('click', () => launchPlayer(state.activeRoutineId));
+
+    function renderRoutines() {
+      document.getElementById('routines-list').innerHTML = ROUTINES.map(r => `
+        <article class="rounded-2xl bg-card border border-line p-4">
+          <div class="flex items-start justify-between gap-2 mb-2">
+            <div>
+              <span class="inline-block px-2 py-0.5 rounded text-[9px] font-black uppercase bg-emerald-500/15 text-emerald-300 mb-1">${r.badge}</span>
+              <h3 class="text-sm font-extrabold text-white">${r.title}</h3>
+              <p class="text-[11px] text-slate-400">${r.subtitle} · ${r.exercises.length} ejercicios</p>
+            </div>
+            <button data-start-r="${r.id}" class="shrink-0 px-3.5 py-2 rounded-xl bg-emerald-500 text-black text-xs font-black uppercase active:scale-95">
+              Iniciar
+            </button>
+          </div>
+          <div class="divide-y divide-line">
+            ${r.exercises.map((ex, i) => `
+              <details class="py-2 group">
+                <summary class="flex items-center justify-between cursor-pointer list-none">
+                  <span class="text-xs font-bold text-slate-100">${i + 1}. ${ex.name}</span>
+                  <span class="text-[10px] text-slate-500 group-open:rotate-180 transition">▼</span>
+                </summary>
+                <p class="text-[11px] text-slate-400 mt-1 pl-3">${ex.tip}</p>
+              </details>
+            `).join('')}
+          </div>
+        </article>
+      `).join('');
+      document.querySelectorAll('[data-start-r]').forEach(b => {
+        b.addEventListener('click', () => launchPlayer(b.dataset.startR));
+      });
+    }
+
+    function renderProgress() {
+      const dateInp = document.getElementById('input-date');
+      if (!dateInp.value) dateInp.value = getTodayISO();
+      document.getElementById('input-hr-max').value = state.hrMax;
+      document.getElementById('input-goal-weight').value = state.goalWeight.toFixed(1);
+      document.getElementById('input-deficit').value = state.deficit;
+
+      const sorted = [...state.weights].sort((a, b) => a.date.localeCompare(b.date));
+      const delta = sorted.length >= 2 ? sorted[sorted.length - 1].weight - sorted[0].weight : 0;
+      document.getElementById('chart-delta-badge').textContent = `${delta > 0 ? '+' : ''}${delta.toFixed(1)} kg`;
+
+      // Calculadora déficit
+      const cur = getCurrentWeight();
+      const left = Math.max(0, cur - state.goalWeight);
+      const weeks = state.deficit > 0 ? Math.ceil((left * 7700) / (state.deficit * 7)) : 0;
+      document.getElementById('deficit-result').textContent = left > 0
+        ? `Faltan ${left.toFixed(1)} kg. Con un déficit de ${state.deficit} kcal/día alcanzarás tu meta en ~${weeks} semanas.`
+        : '¡Meta de peso alcanzada! Mantén tu constancia.';
+
+      // Gráfica Chart.js
+      const ctx = document.getElementById('weight-chart').getContext('2d');
+      if (weightChart) weightChart.destroy();
+      if (typeof Chart !== 'undefined') {
+        weightChart = new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels: sorted.map(w => w.date.slice(5)),
+            datasets: [{
+              label: 'Peso (kg)',
+              data: sorted.map(w => w.weight),
+              borderColor: '#10b981',
+              backgroundColor: 'rgba(16,185,129,0.14)',
+              fill: true,
+              tension: 0.35,
+              pointRadius: 4,
+            }],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { labels: { color: '#94a3b8', font: { size: 10 } } } },
+            scales: {
+              x: { ticks: { color: '#64748b', font: { size: 10 } }, grid: { color: 'rgba(255,255,255,0.04)' } },
+              y: { ticks: { color: '#64748b', font: { size: 10 } }, grid: { color: 'rgba(255,255,255,0.05)' } },
+            },
+          },
+        });
+      }
+
+      // Tabla registros
+      const desc = [...state.weights].sort((a, b) => b.date.localeCompare(a.date));
+      document.getElementById('weight-table-list').innerHTML = desc.map(item => `
+        <div class="flex items-center justify-between bg-elevated border border-line rounded-xl px-3 py-2">
+          <div>
+            <p class="text-sm font-black text-white">${Number(item.weight).toFixed(1)} kg ${item.waist ? `<span class="text-[11px] font-semibold text-slate-400">· ${item.waist} cm</span>` : ''}</p>
+            <p class="text-[10px] text-slate-400">${item.date}</p>
+          </div>
+          ${desc.length > 1 ? `<button data-del-w="${item.date}" class="text-slate-400 hover:text-red-400 p-1.5">✕</button>` : '<span class="text-[10px] text-slate-500 font-bold">Inicial</span>'}
+        </div>
+      `).join('');
+      document.querySelectorAll('[data-del-w]').forEach(b => {
+        b.addEventListener('click', () => {
+          state.weights = state.weights.filter(w => w.date !== b.dataset.delW);
+          saveState();
+          renderProgress();
+          renderTrain();
+          showToast('Registro eliminado');
+        });
+      });
+    }
+
+    document.getElementById('form-progress').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const w = parseFloat(document.getElementById('input-weight').value);
+      const waistRaw = document.getElementById('input-waist').value;
+      const waist = waistRaw ? parseFloat(waistRaw) : null;
+      const date = document.getElementById('input-date').value;
+      if (isNaN(w) || !date) return;
+      const idx = state.weights.findIndex(x => x.date === date);
+      if (idx >= 0) state.weights[idx] = { date, weight: w, waist };
+      else state.weights.push({ date, weight: w, waist });
+      saveState();
+      document.getElementById('input-weight').value = '';
+      document.getElementById('input-waist').value = '';
+      renderProgress();
+      renderTrain();
+      showToast(`Guardado: ${w.toFixed(1)} kg`);
+    });
+
+    document.getElementById('btn-save-hrmax').addEventListener('click', () => {
+      const val = Math.min(220, Math.max(120, parseInt(document.getElementById('input-hr-max').value, 10) || 175));
+      state.hrMax = val;
+      saveState();
+      updateHRUI();
+      showToast(`FC Máx: ${val} lpm`);
+    });
+
+    document.getElementById('btn-calc-goal').addEventListener('click', () => {
+      state.goalWeight = parseFloat(document.getElementById('input-goal-weight').value) || 75.0;
+      state.deficit = parseInt(document.getElementById('input-deficit').value, 10) || 500;
+      saveState();
+      renderProgress();
+      renderTrain();
+      showToast('Meta actualizada');
+    });
+
+    function renderHistory() {
+      document.getElementById('history-count-badge').textContent = `${state.workouts.length} sesiones`;
+      const el = document.getElementById('history-sessions-list');
+      if (!state.workouts.length) {
+        el.innerHTML = '<p class="text-xs text-slate-500 text-center py-6">Aún no hay sesiones completadas.</p>';
+        return;
+      }
+      el.innerHTML = state.workouts.map(wk => `
+        <div class="rounded-xl bg-elevated border border-line p-3">
+          <div class="flex items-start justify-between">
+            <div>
+              <p class="text-xs font-extrabold text-white">${wk.title}</p>
+              <p class="text-[10px] text-slate-400">${wk.date} · ~${Math.max(1, Math.round(wk.durationSec / 60))} min</p>
+            </div>
+            <span class="text-xs font-black text-emerald-400">+${wk.calories} kcal</span>
+          </div>
+          <div class="flex items-center gap-2 mt-2 pt-2 border-t border-line text-[10px] font-bold">
+            <span class="px-2 py-0.5 rounded ${wk.hrSource === 'BLE' ? 'bg-emerald-500/20 text-emerald-300' : (wk.hrSource === 'Simulada' ? 'bg-yellow-400/20 text-yellow-300' : 'bg-card text-slate-400')}">${wk.hrSource || 'N/A'}</span>
+            <span class="text-slate-300">avgHR: <strong class="text-white">${wk.avgHR ?? '--'}</strong></span>
+            <span class="text-slate-300">maxHR: <strong class="text-white">${wk.maxHR ?? '--'}</strong></span>${wk.gpsPath?.length ? `<button data-idx="${state.workouts.indexOf(wk)}" class="btn-view-strava ml-auto px-2 py-1 rounded bg-orange-500/20 text-orange-300 font-bold">Ver Mapa</button>` : ''}${wk.gpsPath?.length ? `<button data-idx="${state.workouts.indexOf(wk)}" class="btn-view-strava ml-auto px-2 py-1 rounded bg-orange-500/20 text-orange-300 font-bold">Ver Mapa</button>` : ''}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    document.getElementById('btn-export-json').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `calistenia-pro-${getTodayISO()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('Respaldo JSON exportado');
+    });
+
+    document.getElementById('input-import-json').addEventListener('change', (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        try {
+          const parsed = JSON.parse(r.result);
+          state = { ...getDefaultState(), ...parsed, spotify: { ...getDefaultState().spotify, ...(parsed.spotify || {}) } };
+          saveState();
+          renderTrain();
+          renderHistory();
+          updateHRUI();
+          updateSpotifyUI();
+          showToast('Datos importados');
+        } catch (err) {
+          showToast('Archivo JSON inválido');
+        }
+      };
+      r.readAsText(f);
+      e.target.value = '';
+    });
+
+    document.getElementById('btn-reset-data').addEventListener('click', () => {
+      openModal('¿Reiniciar datos?', 'Se borrarán todos los pesajes y sesiones y volverás a 83.0 kg.', () => {
+        localStorage.removeItem(STORAGE_KEY);
+        state = getDefaultState();
+        saveState();
+        renderTrain();
+        renderHistory();
+        updateHRUI();
+        updateSpotifyUI();
+        showToast('Datos reiniciados');
+      }, 'Sí, reiniciar');
+    });
+
+    // =========================================================================
+    // REPRODUCTOR DE ENTRENAMIENTO A PANTALLA COMPLETA
+    // =========================================================================
+    const CIRC = 2 * Math.PI * 96;
+    let timerInterval = null;
+    let timerState = { running: false, phase: 'work', exIndex: 0, round: 1, remaining: 40, elapsed: 0 };
+
+    function getActiveRoutine() {
+      return ROUTINES.find(r => r.id === state.activeRoutineId) || ROUTINES[0];
+    }
+
+    function launchPlayer(routineId) {
+      state.activeRoutineId = routineId;
+      saveState();
+      clearInterval(timerInterval);
+      timerState = { running: false, phase: 'work', exIndex: 0, round: 1, remaining: state.workSec, elapsed: 0 };
+      hr.sessionSum = 0; hr.sessionCount = 0; hr.sessionMax = 0; hr.sessionSource = 'N/A';
+      document.getElementById('toggle-z5-alert').checked = state.z5Alert;
+      document.getElementById('workout-player').classList.remove('hidden');
+      updateTimerUI();
+      updateHRUI();
+    }
+
+    document.getElementById('toggle-z5-alert').addEventListener('change', (e) => {
+      state.z5Alert = e.target.checked;
+      saveState();
+    });
+
+    document.getElementById('btn-close-player').addEventListener('click', () => {
+      clearInterval(timerInterval);
+      timerState.running = false;
+      document.getElementById('workout-player').classList.add('hidden');
+    });
+
+    function updateTimerUI() {
+      const r = getActiveRoutine();
+      const ex = r.exercises[timerState.exIndex] || r.exercises[0];
+      const total = timerState.phase === 'work' ? state.workSec : state.restSec;
+
+      document.getElementById('player-routine-title').textContent = r.title;
+      document.getElementById('player-round-info').textContent = `Ej. ${timerState.exIndex + 1}/${r.exercises.length} · Serie ${timerState.round}/${state.rounds}`;
+      document.getElementById('timer-ex-name').textContent = ex.name;
+      document.getElementById('timer-ex-tip').textContent = timerState.phase === 'rest' ? 'Recupera y prepárate.' : ex.tip;
+      document.getElementById('timer-display').textContent = Math.max(0, timerState.remaining);
+
+      const badge = document.getElementById('timer-phase-badge');
+      const ring = document.getElementById('timer-ring');
+      if (timerState.phase === 'work') {
+        badge.textContent = timerState.running ? 'TRABAJO' : 'LISTO';
+        badge.className = 'inline-block px-4 py-1 rounded-full text-xs font-black uppercase tracking-widest bg-emerald-500/15 text-emerald-300 mb-1.5';
+        ring.setAttribute('stroke', '#10b981');
+      } else {
+        badge.textContent = 'DESCANSO';
+        badge.className = 'inline-block px-4 py-1 rounded-full text-xs font-black uppercase tracking-widest bg-orange-500/20 text-orange-300 mb-1.5';
+        ring.setAttribute('stroke', '#f97316');
+      }
+      ring.style.strokeDashoffset = CIRC * (1 - (total > 0 ? timerState.remaining / total : 0));
+
+      const nextName = timerState.exIndex + 1 < r.exercises.length
+        ? r.exercises[timerState.exIndex + 1].name
+        : (timerState.round < state.rounds ? `Serie ${timerState.round + 1}: ${r.exercises[0].name}` : 'Fin del circuito');
+      document.getElementById('timer-next-name').textContent = nextName;
+
+      const avgHR = hr.sessionCount > 0 ? Math.round(hr.sessionSum / hr.sessionCount) : null;
+      const cal = calcCalories(r, timerState.elapsed, avgHR);
+      document.getElementById('timer-kcal-live').textContent = `~${cal.kcal} kcal`;
+      document.getElementById('timer-kcal-method').textContent = cal.method;
+      document.getElementById('btn-timer-toggle').textContent = timerState.running ? 'Pausar' : 'Iniciar';
+    }
+
+    function advancePhase() {
+      const r = getActiveRoutine();
+      if (timerState.phase === 'work') {
+        if (timerState.exIndex + 1 >= r.exercises.length && timerState.round >= state.rounds) {
+          finishAndSave();
+          return;
+        }
+        timerState.phase = 'rest';
+        timerState.remaining = state.restSec;
+        playBeep(440, 0.2, 'triangle', 0.2);
+        vibrate([120, 60, 120]);
+      } else {
+        timerState.phase = 'work';
+        timerState.remaining = state.workSec;
+        if (timerState.exIndex + 1 < r.exercises.length) timerState.exIndex++;
+        else { timerState.exIndex = 0; timerState.round++; }
+        playBeep(880, 0.2, 'sine', 0.2);
+        vibrate(180);
+      }
+      updateTimerUI();
+    }
+
+    function finishAndSave() {
+      clearInterval(timerInterval);
+      timerState.running = false;
+      const r = getActiveRoutine();
+      const dur = Math.max(15, timerState.elapsed);
+      const avgHR = hr.sessionCount > 0 ? Math.round(hr.sessionSum / hr.sessionCount) : null;
+      const maxHR = hr.sessionMax > 0 ? hr.sessionMax : null;
+      const cal = calcCalories(r, dur, avgHR);
+
+      state.workouts.unshift({
+        date: getTodayISO(),
+        title: r.title,
+        durationSec: dur,
+        calories: Math.max(10, cal.kcal),
+        avgHR,
+        maxHR,
+        hrSource: hr.sessionSource || 'N/A',
+      });
+      saveState();
+      renderTrain();
+      document.getElementById('workout-player').classList.add('hidden');
+      playBeep(1040, 0.3);
+      vibrate([150, 80, 250]);
+      showToast(`Sesión guardada: +${cal.kcal} kcal (${cal.method})`);
+    }
+
+    document.getElementById('btn-timer-toggle').addEventListener('click', () => {
+      if (timerState.running) {
+        clearInterval(timerInterval);
+        timerState.running = false;
+      } else {
+        timerState.running = true;
+        playBeep(880, 0.12);
+        timerInterval = setInterval(() => {
+          timerState.remaining--;
+          timerState.elapsed++;
+          if (timerState.remaining <= 3 && timerState.remaining > 0) {
+            playBeep(560, 0.08, 'sine', 0.12);
+            vibrate(40);
+          }
+          if (timerState.remaining <= 0) advancePhase();
+          else updateTimerUI();
+        }, 1000);
+      }
+      updateTimerUI();
+    });
+    document.getElementById('btn-timer-skip').addEventListener('click', advancePhase);
+    document.getElementById('btn-timer-finish').addEventListener('click', finishAndSave);
+
+    // Inicialización
+    handleSpotifyCallback();
+    renderTrain();
+    updateHRUI();
+    updateSpotifyUI();
+  
+    // CONTROL MUSICAL SPOTIFY
+    const spPlayer = { isPlaying: false, trackName: '', artistName: '', artUrl: '', pollTimer: null, demoIdx: 0 };
+    const DEMO_TRACKS = [
+      { name: 'Eye of the Tiger', artist: 'Survivor · Workout Mix', art: 'https://placehold.co' },
+      { name: 'Till I Collapse', artist: 'Eminem · Beast Mode', art: 'https://placehold.co' },
+      { name: 'Blinding Lights', artist: 'The Weeknd · Cardio', art: 'https://placehold.co' }
+    ];
+
+    async function spotifyApi(endpoint, method = 'GET', bodyObj = null) {
+      if (!state.spotify.accessToken) return null;
+      const opts = { method, headers: { Authorization: 'Bearer ' + state.spotify.accessToken } };
+      if (bodyObj) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(bodyObj); }
+      const res = await fetch('https://api.spotify.com/v1' + endpoint, opts);
+      if (res.status === 401) { showToast('Sesion Spotify expirada, reconecta'); return null; }
+      if (res.status === 403) { showToast('Requiere Spotify Premium'); return null; }
+      if (res.status === 404) { showToast('Abre Spotify en tu dispositivo primero'); return null; }
+      if (res.status === 204 || res.status === 202) return { ok: true };
+      return res.ok ? await res.json() : null;
+    }
+
+    async function syncSpotifyPlayback() {
+      if (state.spotify.isDemo || !state.spotify.accessToken) return;
+      const data = await spotifyApi('/me/player');
+      if (data && data.item) {
+        spPlayer.isPlaying = Boolean(data.is_playing);
+        spPlayer.trackName = data.item.name || 'Reproduciendo';
+        spPlayer.artistName = (data.item.artists || []).map(a => a.name).join(', ');
+        spPlayer.artUrl = (data.item.album && data.item.album.images && data.item.album.images[0]) ? data.item.album.images[0].url : '';
+      } else {
+        spPlayer.isPlaying = false;
+        spPlayer.trackName = 'Sin reproduccion activa';
+        spPlayer.artistName = 'Abre Spotify o elige una playlist';
+      }
+      renderSpotifyPlayer();
+    }
+
+    async function loadSpotifyListsAndDevices() {
+      if (state.spotify.isDemo || !state.spotify.accessToken) return;
+      let allItems = [];
+      let nextUrl = '/me/playlists?limit=50&offset=0';
+      while (nextUrl) {
+        const res = await spotifyApi(nextUrl);
+        if (!res) { if (!allItems.length) showToast('Sin permiso de playlists: reconecta Spotify'); break; }
+        if (res.items) allItems = allItems.concat(res.items);
+        nextUrl = res.next ? (new URL(res.next).pathname.replace('/v1', '') + new URL(res.next).search) : null;
+      }
+      const plSel = document.getElementById('sp-playlist-select');
+      if (plSel) {
+        plSel.innerHTML = '<option value="">Mis Playlists (' + allItems.length + ')...</option>' + allItems.filter(p => p && p.uri).map(p => '<option value="' + p.uri + '">' + p.name + '</option>').join('');
+      }
+      const devData = await spotifyApi('/me/player/devices');
+      const devSel = document.getElementById('sp-device-select');
+      if (devData && devData.devices && devSel) {
+        devSel.innerHTML = devData.devices.length ? devData.devices.map(d => '<option value="' + d.id + '"' + (d.is_active ? ' selected' : '') + '>' + d.name + '</option>').join('') : '<option value="">Sin dispositivos</option>';
+      }
+    }
+
+    function renderSpotifyPlayer() {
+      const box = document.getElementById('spotify-player-box');
+      const miniBar = document.getElementById('player-spotify-bar');
+      const connected = Boolean(state.spotify.profile);
+      if (box) box.classList.toggle('hidden', !connected);
+      if (miniBar) miniBar.classList.toggle('hidden', !connected);
+      if (!connected) return;
+      if (state.spotify.isDemo && !spPlayer.trackName) {
+        spPlayer.trackName = DEMO_TRACKS[0].name; spPlayer.artistName = DEMO_TRACKS[0].artist; spPlayer.artUrl = DEMO_TRACKS[0].art; spPlayer.isPlaying = true;
+      }
+      document.getElementById('sp-track-name').textContent = spPlayer.trackName || 'Sin reproduccion activa';
+      document.getElementById('sp-track-artist').textContent = spPlayer.artistName || 'Abre Spotify en tu dispositivo';
+      if (spPlayer.artUrl) document.getElementById('sp-track-art').src = spPlayer.artUrl;
+      const icon = spPlayer.isPlaying ? '⏸' : '▶';
+      document.getElementById('sp-btn-play').textContent = icon;
+      document.getElementById('sp-mini-play').textContent = icon;
+      document.getElementById('sp-mini-track').textContent = spPlayer.trackName ? (spPlayer.trackName + ' · ' + spPlayer.artistName) : 'Spotify listo';
+    }
+
+    async function spTogglePlay() {
+      if (state.spotify.isDemo) { spPlayer.isPlaying = !spPlayer.isPlaying; renderSpotifyPlayer(); return; }
+      const devId = document.getElementById('sp-device-select').value;
+      const q = devId ? ('?device_id=' + encodeURIComponent(devId)) : '';
+      if (spPlayer.isPlaying) { await spotifyApi('/me/player/pause' + q, 'PUT'); spPlayer.isPlaying = false; }
+      else { await spotifyApi('/me/player/play' + q, 'PUT'); spPlayer.isPlaying = true; }
+      renderSpotifyPlayer(); setTimeout(syncSpotifyPlayback, 600);
+    }
+
+    async function spNext() {
+      if (state.spotify.isDemo) {
+        spPlayer.demoIdx = (spPlayer.demoIdx + 1) % DEMO_TRACKS.length;
+        const t = DEMO_TRACKS[spPlayer.demoIdx]; spPlayer.trackName = t.name; spPlayer.artistName = t.artist; spPlayer.artUrl = t.art; spPlayer.isPlaying = true;
+        renderSpotifyPlayer(); return;
+      }
+      await spotifyApi('/me/player/next', 'POST'); setTimeout(syncSpotifyPlayback, 600);
+    }
+
+    async function spPrev() {
+      if (state.spotify.isDemo) {
+        spPlayer.demoIdx = (spPlayer.demoIdx - 1 + DEMO_TRACKS.length) % DEMO_TRACKS.length;
+        const t = DEMO_TRACKS[spPlayer.demoIdx]; spPlayer.trackName = t.name; spPlayer.artistName = t.artist; spPlayer.artUrl = t.art; spPlayer.isPlaying = true;
+        renderSpotifyPlayer(); return;
+      }
+      await spotifyApi('/me/player/previous', 'POST'); setTimeout(syncSpotifyPlayback, 600);
+    }
+
+    document.getElementById('sp-btn-play')?.addEventListener('click', spTogglePlay);
+    document.getElementById('sp-mini-play')?.addEventListener('click', spTogglePlay);
+    document.getElementById('sp-btn-next')?.addEventListener('click', spNext);
+    document.getElementById('sp-mini-next')?.addEventListener('click', spNext);
+    document.getElementById('sp-btn-prev')?.addEventListener('click', spPrev);
+    document.getElementById('sp-mini-prev')?.addEventListener('click', spPrev);
+    document.getElementById('sp-btn-refresh')?.addEventListener('click', () => { syncSpotifyPlayback(); loadSpotifyListsAndDevices(); showToast('Spotify actualizado'); });
+    document.getElementById('sp-playlist-select')?.addEventListener('change', async (e) => {
+      const uri = e.target.value; if (!uri) return;
+      if (state.spotify.isDemo) { showToast('Playlist Demo activa'); spPlayer.isPlaying = true; renderSpotifyPlayer(); return; }
+      const devId = document.getElementById('sp-device-select').value;
+      const q = devId ? ('?device_id=' + encodeURIComponent(devId)) : '';
+      await spotifyApi('/me/player/play' + q, 'PUT', { context_uri: uri }); setTimeout(syncSpotifyPlayback, 800);
+    });
+    document.getElementById('sp-device-select')?.addEventListener('change', async (e) => {
+      const devId = e.target.value; if (!devId || state.spotify.isDemo) return;
+      await spotifyApi('/me/player', 'PUT', { device_ids: [devId], play: spPlayer.isPlaying }); showToast('Dispositivo cambiado');
+    });
+
+    const origUpdateSpotifyUI = updateSpotifyUI;
+    updateSpotifyUI = function() {
+      origUpdateSpotifyUI();
+      renderSpotifyPlayer();
+      if (state.spotify.accessToken && !state.spotify.isDemo && !spPlayer.pollTimer) {
+        syncSpotifyPlayback(); loadSpotifyListsAndDevices();
+        spPlayer.pollTimer = setInterval(syncSpotifyPlayback, 5000);
+      }
+    };
+    updateSpotifyUI();
+    let currentPlaylistUri = '';
+    async function loadPlaylistTracks(playlistUri) {
+      currentPlaylistUri = playlistUri;
+      const trSel = document.getElementById('sp-track-select');
+      if (!trSel) return;
+      if (!playlistUri || state.spotify.isDemo) {
+        trSel.classList.add('hidden');
+        return;
+      }
+      const plId = playlistUri.split(':').pop();
+      trSel.classList.remove('hidden');
+      trSel.innerHTML = '<option value="">Cargando canciones...</option>';
+      let tracks = [];
+      let nextUrl = '/playlists/' + plId + '/items?limit=50';
+      while (nextUrl) {
+        const res = await spotifyApi(nextUrl);
+        if (!res || !res.items) break;
+        res.items.forEach(it => {
+          const tr = it && (it.item || it.track); if (tr && tr.uri && tr.uri.startsWith('spotify:track:')) { tracks.push(tr); }
+        });
+        nextUrl = res.next ? (new URL(res.next).pathname.replace('/v1', '') + new URL(res.next).search) : null;
+      }
+      trSel.innerHTML = '<option value="">Iniciar con cancion (' + tracks.length + ')...</option>' +
+        tracks.map((t, idx) => '<option value="' + t.uri + '">' + (idx + 1) + '. ' + t.name + ' - ' + ((t.artists && t.artists[0]) ? t.artists[0].name : '') + '</option>').join('');
+    }
+
+    document.getElementById('sp-playlist-select')?.addEventListener('change', (e) => {
+      loadPlaylistTracks(e.target.value);
+    });
+
+    document.getElementById('sp-track-select')?.addEventListener('change', async (e) => {
+      const trackUri = e.target.value;
+      if (!trackUri || !currentPlaylistUri || state.spotify.isDemo) return;
+      const devId = document.getElementById('sp-device-select').value;
+      const q = devId ? ('?device_id=' + encodeURIComponent(devId)) : '';
+      await spotifyApi('/me/player/play' + q, 'PUT', {
+        context_uri: currentPlaylistUri,
+        offset: { uri: trackUri }
+      });
+      setTimeout(syncSpotifyPlayback, 700);
+    });
+    document.getElementById('btn-clear-client-id')?.addEventListener('click', () => { const inp = document.getElementById('spotify-client-id'); if (inp) { inp.value = ''; inp.focus(); showToast('Pega tu Client ID personal'); } });
+
+
+
+
+
+
+const gps = { active: false, autoPaused: false, autoPauseEnabled: true, mode: "walk", watchId: null, timerId: null, elapsedSec: 0, distanceKm: 0, elevGain: 0, lastCoords: null, lastAlt: null, lastMoveTime: 0, currentSpeedKmh: 0, path: [], pointsDetailed: [], splits: [], lastSplitKm: 0, lastSplitSec: 0, splitHrSum: 0, splitHrCount: 0, map: null, polyline: null, marker: null };
+let histMap = null, selectedGpxWorkout = null;
+function haversineKm(a1, o1, a2, o2) { const R = 6371, dA = (a2 - a1) * Math.PI / 180, dO = (o2 - o1) * Math.PI / 180, x = Math.sin(dA/2)**2 + Math.cos(a1*Math.PI/180)*Math.cos(a2*Math.PI/180)*Math.sin(dO/2)**2; return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x)); }
+function formatChrono(s) { const h = Math.floor(s/3600), m = Math.floor((s%3600)/60).toString().padStart(2,"0"), sc = (s%60).toString().padStart(2,"0"); return h > 0 ? `${h}:${m}:${sc}` : `${m}:${sc}`; }
+function formatPace(sp) { return (!sp || !isFinite(sp) || sp > 3600) ? "--:--" : `${Math.floor(sp/60)}:${Math.round(sp%60).toString().padStart(2,"0")}`; }
+function initGpsMap() { if (gps.map || typeof L === "undefined") return; gps.map = L.map("gps-map", { zoomControl: false }).setView([10.056, -84.433], 15); L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", { maxZoom: 19 }).addTo(gps.map); gps.polyline = L.polyline([], { color: "#f97316", weight: 5 }).addTo(gps.map); gps.marker = L.circleMarker([10.056, -84.433], { radius: 7, color: "#fff", fillColor: "#f97316", fillOpacity: 1 }).addTo(gps.map); }
+function calcGpsCalories() { const w = getCurrentWeight(), avg = hr.sessionCount > 0 ? Math.round(hr.sessionSum / hr.sessionCount) : null; if (avg && avg > 60 && gps.elapsedSec > 0) return Math.round(Math.max(2, (-55.0969 + 0.6309*avg + 0.1988*w + 0.2017*(state.age||45))/4.184) * (gps.elapsedSec/60)); const cfg = { walk: [0.72, 4.0], jog: [0.90, 6.8], run: [1.05, 9.5], bike: [0.48, 7.5] }[gps.mode] || [0.72, 4.0]; return Math.round(Math.max(gps.distanceKm * w * cfg.at(0), cfg.at(1) * w * (gps.elapsedSec/3600))); }
+function updateGpsUI() {
+  document.getElementById("gps-dist-val").textContent = gps.distanceKm.toFixed(2);
+  document.getElementById("gps-time-val").textContent = formatChrono(gps.elapsedSec);
+  document.getElementById("gps-pace-val").textContent = gps.distanceKm >= 0.03 ? formatPace(gps.elapsedSec / gps.distanceKm) : "--:--";
+  document.getElementById("gps-hr-live").textContent = hr.bpm > 0 ? hr.bpm : "--";
+  document.getElementById("gps-kcal-val").textContent = calcGpsCalories();
+  document.getElementById("gps-speed-val").textContent = gps.currentSpeedKmh.toFixed(1);
+  document.getElementById("gps-elev-val").textContent = Math.round(gps.elevGain) + "m";
+  document.getElementById("btn-gps-toggle").textContent = gps.active ? "Pausar" : (gps.elapsedSec > 0 ? "Reanudar" : "Iniciar Ruta");
+  const sb = document.getElementById("gps-splits-box");
+  if (gps.splits.length) { sb.classList.remove("hidden"); document.getElementById("gps-splits-list").innerHTML = gps.splits.map(s => `<div class="flex justify-between bg-elevated px-2 py-1 rounded"><span>Km ${s.km}</span><span class="text-sky-300 font-bold">${s.pace}/km</span><span class="text-rose-300">${s.avgHr||"--"} bpm</span></div>`).join(""); } else sb.classList.add("hidden");
+}
+function setGpsMode(m) { gps.mode = m; document.querySelectorAll(".gmode-btn").forEach(b => { const act = b.dataset.gmode === m; b.className = act ? "gmode-btn px-2 py-1 rounded-lg text-[11px] font-extrabold bg-orange-500 text-black" : "gmode-btn px-2 py-1 rounded-lg text-[11px] font-extrabold text-slate-400"; }); updateGpsUI(); } document.querySelectorAll(".gmode-btn").forEach(b => b.addEventListener("click", () => setGpsMode(b.dataset.gmode)));
+document.getElementById("gps-mode-walk")?.addEventListener("click", () => setGpsMode("walk"));
+document.getElementById("gps-mode-run")?.addEventListener("click", () => setGpsMode("run"));
+document.getElementById("btn-open-gps")?.addEventListener("click", () => {
+  Object.assign(gps, { active: false, autoPaused: false, elapsedSec: 0, distanceKm: 0, elevGain: 0, lastCoords: null, lastAlt: null, currentSpeedKmh: 0, path: [], pointsDetailed: [], splits: [], lastSplitKm: 0, lastSplitSec: 0, splitHrSum: 0, splitHrCount: 0 });
+  hr.sessionSum = 0; hr.sessionCount = 0; hr.sessionMax = 0; hr.sessionSource = "N/A";
+  document.getElementById("gps-player").classList.remove("hidden"); initGpsMap(); setTimeout(() => gps.map?.invalidateSize(), 150); gps.polyline?.setLatLngs([]); updateGpsUI();
+  navigator.geolocation?.getCurrentPosition(p => { const ll = [p.coords.latitude, p.coords.longitude]; document.getElementById("gps-signal-badge").textContent = "GPS ±" + Math.round(p.coords.accuracy) + "m"; gps.map?.setView(ll, 16); gps.marker?.setLatLng(ll); }, () => document.getElementById("gps-signal-badge").textContent = "Sin GPS", { enableHighAccuracy: true });
+});
+function stopGpsTracking() { gps.active = false; gps.autoPaused = false; clearInterval(gps.timerId); if (gps.watchId !== null) { navigator.geolocation?.clearWatch(gps.watchId); gps.watchId = null; } }
+document.getElementById("btn-close-gps")?.addEventListener("click", () => { stopGpsTracking(); document.getElementById("gps-player").classList.add("hidden"); });
+document.getElementById("btn-gps-toggle")?.addEventListener("click", () => {
+  if (gps.active) { stopGpsTracking(); updateGpsUI(); return; }
+  if (!navigator.geolocation) { showToast("GPS no soportado"); return; }
+  gps.active = true; gps.lastCoords = null; gps.lastMoveTime = Date.now(); playBeep(880, 0.12);
+  gps.timerId = setInterval(() => {
+    if (gps.autoPauseEnabled && gps.path.length > 1 && (Date.now() - gps.lastMoveTime > 7000)) { gps.autoPaused = true; gps.currentSpeedKmh = 0; updateGpsUI(); return; }
+    gps.autoPaused = false; gps.elapsedSec++;
+    if (hr.bpm > 0) { hr.sessionSum += hr.bpm; hr.sessionCount++; gps.splitHrSum += hr.bpm; gps.splitHrCount++; if (hr.bpm > hr.sessionMax) hr.sessionMax = hr.bpm; hr.sessionSource = hr.source; }
+    updateGpsUI();
+  }, 1000);
+  gps.watchId = navigator.geolocation.watchPosition(pos => {
+    const { latitude, longitude, accuracy, altitude, speed } = pos.coords;
+    document.getElementById("gps-signal-badge").textContent = "GPS ±" + Math.round(accuracy) + "m";
+    if (accuracy > 45) return;
+    const ll = [latitude, longitude];
+    if (gps.lastCoords) {
+      const d = haversineKm(gps.lastCoords[0], gps.lastCoords[1], latitude, longitude);
+      if (d >= 0.004 && d < 0.25) {
+        gps.distanceKm += d; gps.lastMoveTime = Date.now(); gps.currentSpeedKmh = (speed && speed > 0) ? speed * 3.6 : d * 1800;
+        if (altitude !== null && gps.lastAlt !== null && (altitude - gps.lastAlt) > 1.5 && (altitude - gps.lastAlt) < 25) gps.elevGain += (altitude - gps.lastAlt);
+        gps.path.push(ll); gps.pointsDetailed.push({ lat: latitude, lon: longitude, ele: altitude || 0, time: new Date().toISOString(), hr: hr.bpm || 0 }); gps.polyline?.setLatLngs(gps.path);
+        if (Math.floor(gps.distanceKm) > gps.lastSplitKm) {
+          gps.lastSplitKm = Math.floor(gps.distanceKm); const sd = gps.elapsedSec - gps.lastSplitSec; gps.lastSplitSec = gps.elapsedSec;
+          const sh = gps.splitHrCount > 0 ? Math.round(gps.splitHrSum / gps.splitHrCount) : null; gps.splitHrSum = 0; gps.splitHrCount = 0;
+          gps.splits.push({ km: gps.lastSplitKm, pace: formatPace(sd), avgHr: sh }); playBeep(1040, 0.18); vibrate([120,60,120]); showToast(`Km ${gps.lastSplitKm}: ${formatPace(sd)}/km`);
+        }
+      }
+    } else { gps.path.push(ll); gps.pointsDetailed.push({ lat: latitude, lon: longitude, ele: altitude || 0, time: new Date().toISOString(), hr: hr.bpm || 0 }); }
+    if (altitude !== null) gps.lastAlt = altitude;
+    gps.lastCoords = ll; gps.marker?.setLatLng(ll); gps.map?.panTo(ll); updateGpsUI();
+  }, () => showToast("Buscando satélites GPS..."), { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 });
+  updateGpsUI();
+});
+document.getElementById("btn-gps-finish")?.addEventListener("click", () => {
+  stopGpsTracking();
+  const dur = Math.max(15, gps.elapsedSec), kcal = Math.max(5, calcGpsCalories());
+  const avgHR = hr.sessionCount > 0 ? Math.round(hr.sessionSum / hr.sessionCount) : null, maxHR = hr.sessionMax > 0 ? hr.sessionMax : null;
+  const avgPace = gps.distanceKm >= 0.03 ? formatPace(dur / gps.distanceKm) : "--:--";
+  state.workouts.unshift({ date: getTodayISO(), title: `${({walk:"Caminata GPS",jog:"Trote GPS",run:"Carrera GPS",bike:"Ciclismo GPS"})[gps.mode] || "Ruta GPS"} · ${gps.distanceKm.toFixed(2)} km`, durationSec: dur, calories: kcal, avgHR, maxHR, hrSource: hr.sessionSource || "N/A", distanceKm: Number(gps.distanceKm.toFixed(2)), avgPace, elevGain: Math.round(gps.elevGain), splits: gps.splits, gpsPath: gps.path, pointsDetailed: gps.pointsDetailed });
+  saveState(); renderTrain(); document.getElementById("gps-player").classList.add("hidden"); playBeep(1040, 0.3); vibrate([150,80,250]); showToast(`Guardado: ${gps.distanceKm.toFixed(2)} km · +${kcal} kcal`);
+});
+document.getElementById("history-sessions-list")?.addEventListener("click", e => {
+  const btn = e.target.closest(".btn-view-strava"); if (!btn) return;
+  const wk = state.workouts[Number(btn.dataset.idx)]; if (!wk?.gpsPath?.length) return;
+  selectedGpxWorkout = wk;
+  document.getElementById("hmap-title").textContent = wk.title;
+  document.getElementById("hmap-stats").innerHTML = `<div><span class="text-slate-400 block">Ritmo</span><strong class="text-sky-300">${wk.avgPace||"--:--"}/km</strong></div><div><span class="text-slate-400 block">Calorías</span><strong class="text-amber-300">${wk.calories} kcal</strong></div><div><span class="text-slate-400 block">Pulso</span><strong class="text-rose-300">${wk.avgHR||"--"}/${wk.maxHR||"--"}</strong></div>`;
+  document.getElementById("history-map-modal").classList.remove("hidden");
+  setTimeout(() => {
+    if (histMap) { histMap.remove(); histMap = null; }
+
+    if (typeof L !== "undefined") { histMap = L.map("history-map-canvas", { zoomControl: false }); L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", { maxZoom: 19 }).addTo(histMap); const ln = L.polyline(wk.gpsPath, { color: "#f97316", weight: 5 }).addTo(histMap); L.circleMarker(wk.gpsPath.at(0), { radius: 6, color: "#38bdf8", fillOpacity: 1 }).addTo(histMap); L.circleMarker(wk.gpsPath.at(-1), { radius: 6, color: "#ef4444", fillOpacity: 1 }).addTo(histMap); histMap.fitBounds(ln.getBounds(), { padding: new Array(20, 20) }); }
+  }, 150);
+});
+document.getElementById("hmap-export-gpx")?.addEventListener("click", () => {
+  if (!selectedGpxWorkout) return;
+  const pts = selectedGpxWorkout.pointsDetailed?.length ? selectedGpxWorkout.pointsDetailed : selectedGpxWorkout.gpsPath.map(p => ({ lat: p.at(0), lon: p.at(1), ele: 0, time: new Date().toISOString() }));
+  const trk = pts.map(p => "\x3ctrkpt lat=\"" + p.lat + "\" lon=\"" + p.lon + "\"\x3e\x3cele\x3e" + (p.ele||0) + "\x3c/ele\x3e\x3ctime\x3e" + p.time + "\x3c/time\x3e\x3c/trkpt\x3e").join("");
+  const gpx = "\x3c?xml version=\"1.0\" encoding=\"UTF-8\"?\x3e\x3cgpx version=\"1.1\" creator=\"CalisteniaPro\"\x3e\x3ctrk\x3e\x3cname\x3e" + selectedGpxWorkout.title + "\x3c/name\x3e\x3ctrkseg\x3e" + trk + "\x3c/trkseg\x3e\x3c/trk\x3e\x3c/gpx\x3e";
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([gpx], { type: "application/gpx+xml" })); a.download = `ruta-${selectedGpxWorkout.date}.gpx`; document.body.appendChild(a); a.click(); a.remove(); showToast("Archivo .GPX descargado");
+});
+document.getElementById("hmap-close")?.addEventListener("click", () => document.getElementById("history-map-modal").classList.add("hidden"));
+
+
+    if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }
+</script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

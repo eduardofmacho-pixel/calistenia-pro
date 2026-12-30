@@ -1,0 +1,18 @@
+﻿{
+  "id": "calistenia-pro-app",
+  "name": "Calistenia Pro - Control de Peso",
+  "short_name": "Calistenia Pro",
+  "description": "Entrenamiento de calistenia, seguimiento GPS, banda cardiaca BLE y Spotify.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b0f14",
+  "theme_color": "#0b0f14",
+  "icons": [
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
+
