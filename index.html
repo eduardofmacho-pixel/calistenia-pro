@@ -224,7 +224,7 @@
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M3 12h4l3-8 4 16 3-8h4"/>
               </svg>
-              <span id="panel-btn-sim-text">Simular FC</span>
+              <span id="panel-btn-sim-text">FC en Vivo (Banda)</span>
             </button>
           </div>
         </div>
@@ -297,7 +297,7 @@
             </button>
           </div>
 
-          <button id="btn-start-main" class="w-full h-13 py-3.5 mt-1 rounded-2xl bg-gradient-to-r from-emerald-500 to-emerald-400 text-black font-black text-sm uppercase tracking-wider shadow-lg shadow-emerald-500/20 active:scale-[0.98] transition flex items-center justify-center gap-2">INICIAR CALISTENIA</button><button id="btn-open-gps" class="w-full h-12 py-3 mt-2 rounded-2xl bg-orange-500/20 border border-orange-500/40 text-orange-300 font-black text-xs uppercase tracking-wider active:scale-[0.98] transition">GPS OUTDOOR · CAMINAR / TROTAR / CORRER / BICI</button></div>
+          <button id="btn-start-main" class="w-full h-13 py-3.5 mt-1 rounded-2xl bg-gradient-to-r from-emerald-500 to-emerald-400 text-black font-black text-sm uppercase tracking-wider shadow-lg shadow-emerald-500/20 active:scale-[0.98] transition flex items-center justify-center gap-2">INICIAR CALISTENIA</button><div id="gps-modes-grid" class="grid grid-cols-2 gap-2 mt-2"><button data-launch-gps="walk" class="btn-launch-gps h-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-extrabold text-xs uppercase active:scale-95 transition">🚶 CAMINAR</button><button data-launch-gps="jog" class="btn-launch-gps h-12 rounded-2xl bg-sky-500/15 border border-sky-500/40 text-sky-300 font-extrabold text-xs uppercase active:scale-95 transition">🏃‍♂️ TROTAR</button><button data-launch-gps="run" class="btn-launch-gps h-12 rounded-2xl bg-orange-500/15 border border-orange-500/40 text-orange-300 font-extrabold text-xs uppercase active:scale-95 transition">⚡ CORRER</button><button data-launch-gps="bike" class="btn-launch-gps h-12 rounded-2xl bg-purple-500/15 border border-purple-500/40 text-purple-300 font-extrabold text-xs uppercase active:scale-95 transition">🚴 CICLISMO</button></div></div>
       </section>
 
       <!-- PESTAÑA 2: RUTINAS -->
@@ -1052,7 +1052,7 @@
       }
 
       document.getElementById('panel-btn-ble-text').textContent = isBLE ? 'Desconectar' : 'Conectar Banda';
-      document.getElementById('panel-btn-sim-text').textContent = isSim ? 'Detener Sim' : 'Simular FC';
+      document.getElementById('panel-btn-sim-text').textContent = isSim ? 'Detener Sim' : 'FC en Vivo (Banda)';
       document.getElementById('player-btn-sim').textContent = isSim ? 'Det. Sim' : 'Sim FC';
       renderTrendBars();
     }
@@ -1853,104 +1853,52 @@
 
 
 
-const gps = { active: false, autoPaused: false, autoPauseEnabled: true, mode: "walk", watchId: null, timerId: null, elapsedSec: 0, distanceKm: 0, elevGain: 0, lastCoords: null, lastAlt: null, lastMoveTime: 0, currentSpeedKmh: 0, path: [], pointsDetailed: [], splits: [], lastSplitKm: 0, lastSplitSec: 0, splitHrSum: 0, splitHrCount: 0, map: null, polyline: null, marker: null };
-let histMap = null, selectedGpxWorkout = null;
-function haversineKm(a1, o1, a2, o2) { const R = 6371, dA = (a2 - a1) * Math.PI / 180, dO = (o2 - o1) * Math.PI / 180, x = Math.sin(dA/2)**2 + Math.cos(a1*Math.PI/180)*Math.cos(a2*Math.PI/180)*Math.sin(dO/2)**2; return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x)); }
-function formatChrono(s) { const h = Math.floor(s/3600), m = Math.floor((s%3600)/60).toString().padStart(2,"0"), sc = (s%60).toString().padStart(2,"0"); return h > 0 ? `${h}:${m}:${sc}` : `${m}:${sc}`; }
-function formatPace(sp) { return (!sp || !isFinite(sp) || sp > 3600) ? "--:--" : `${Math.floor(sp/60)}:${Math.round(sp%60).toString().padStart(2,"0")}`; }
-function initGpsMap() { if (gps.map || typeof L === "undefined") return; gps.map = L.map("gps-map", { zoomControl: false }).setView([10.056, -84.433], 15); L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", { maxZoom: 19 }).addTo(gps.map); gps.polyline = L.polyline([], { color: "#f97316", weight: 5 }).addTo(gps.map); gps.marker = L.circleMarker([10.056, -84.433], { radius: 7, color: "#fff", fillColor: "#f97316", fillOpacity: 1 }).addTo(gps.map); }
-function calcGpsCalories() { const w = getCurrentWeight(), avg = hr.sessionCount > 0 ? Math.round(hr.sessionSum / hr.sessionCount) : null; if (avg && avg > 60 && gps.elapsedSec > 0) return Math.round(Math.max(2, (-55.0969 + 0.6309*avg + 0.1988*w + 0.2017*(state.age||45))/4.184) * (gps.elapsedSec/60)); const cfg = { walk: [0.72, 4.0], jog: [0.90, 6.8], run: [1.05, 9.5], bike: [0.48, 7.5] }[gps.mode] || [0.72, 4.0]; return Math.round(Math.max(gps.distanceKm * w * cfg.at(0), cfg.at(1) * w * (gps.elapsedSec/3600))); }
-function updateGpsUI() {
-  document.getElementById("gps-dist-val").textContent = gps.distanceKm.toFixed(2);
-  document.getElementById("gps-time-val").textContent = formatChrono(gps.elapsedSec);
-  document.getElementById("gps-pace-val").textContent = gps.distanceKm >= 0.03 ? formatPace(gps.elapsedSec / gps.distanceKm) : "--:--";
-  document.getElementById("gps-hr-live").textContent = hr.bpm > 0 ? hr.bpm : "--";
-  document.getElementById("gps-kcal-val").textContent = calcGpsCalories();
-  document.getElementById("gps-speed-val").textContent = gps.currentSpeedKmh.toFixed(1);
-  document.getElementById("gps-elev-val").textContent = Math.round(gps.elevGain) + "m";
-  document.getElementById("btn-gps-toggle").textContent = gps.active ? "Pausar" : (gps.elapsedSec > 0 ? "Reanudar" : "Iniciar Ruta");
-  const sb = document.getElementById("gps-splits-box");
-  if (gps.splits.length) { sb.classList.remove("hidden"); document.getElementById("gps-splits-list").innerHTML = gps.splits.map(s => `<div class="flex justify-between bg-elevated px-2 py-1 rounded"><span>Km ${s.km}</span><span class="text-sky-300 font-bold">${s.pace}/km</span><span class="text-rose-300">${s.avgHr||"--"} bpm</span></div>`).join(""); } else sb.classList.add("hidden");
-}
-function setGpsMode(m) { gps.mode = m; document.querySelectorAll(".gmode-btn").forEach(b => { const act = b.dataset.gmode === m; b.className = act ? "gmode-btn px-2 py-1 rounded-lg text-[11px] font-extrabold bg-orange-500 text-black" : "gmode-btn px-2 py-1 rounded-lg text-[11px] font-extrabold text-slate-400"; }); updateGpsUI(); } document.querySelectorAll(".gmode-btn").forEach(b => b.addEventListener("click", () => setGpsMode(b.dataset.gmode)));
-document.getElementById("gps-mode-walk")?.addEventListener("click", () => setGpsMode("walk"));
-document.getElementById("gps-mode-run")?.addEventListener("click", () => setGpsMode("run"));
-document.getElementById("btn-open-gps")?.addEventListener("click", () => {
-  Object.assign(gps, { active: false, autoPaused: false, elapsedSec: 0, distanceKm: 0, elevGain: 0, lastCoords: null, lastAlt: null, currentSpeedKmh: 0, path: [], pointsDetailed: [], splits: [], lastSplitKm: 0, lastSplitSec: 0, splitHrSum: 0, splitHrCount: 0 });
-  hr.sessionSum = 0; hr.sessionCount = 0; hr.sessionMax = 0; hr.sessionSource = "N/A";
-  document.getElementById("gps-player").classList.remove("hidden"); initGpsMap(); setTimeout(() => gps.map?.invalidateSize(), 150); gps.polyline?.setLatLngs([]); updateGpsUI();
-  navigator.geolocation?.getCurrentPosition(p => { const ll = [p.coords.latitude, p.coords.longitude]; document.getElementById("gps-signal-badge").textContent = "GPS ±" + Math.round(p.coords.accuracy) + "m"; gps.map?.setView(ll, 16); gps.marker?.setLatLng(ll); }, () => document.getElementById("gps-signal-badge").textContent = "Sin GPS", { enableHighAccuracy: true });
-});
-function stopGpsTracking() { gps.active = false; gps.autoPaused = false; clearInterval(gps.timerId); if (gps.watchId !== null) { navigator.geolocation?.clearWatch(gps.watchId); gps.watchId = null; } }
-document.getElementById("btn-close-gps")?.addEventListener("click", () => { stopGpsTracking(); document.getElementById("gps-player").classList.add("hidden"); });
-document.getElementById("btn-gps-toggle")?.addEventListener("click", () => {
-  if (gps.active) { stopGpsTracking(); updateGpsUI(); return; }
-  if (!navigator.geolocation) { showToast("GPS no soportado"); return; }
-  gps.active = true; gps.lastCoords = null; gps.lastMoveTime = Date.now(); playBeep(880, 0.12);
-  gps.timerId = setInterval(() => {
-    if (gps.autoPauseEnabled && gps.path.length > 1 && (Date.now() - gps.lastMoveTime > 7000)) { gps.autoPaused = true; gps.currentSpeedKmh = 0; updateGpsUI(); return; }
-    gps.autoPaused = false; gps.elapsedSec++;
-    if (hr.bpm > 0) { hr.sessionSum += hr.bpm; hr.sessionCount++; gps.splitHrSum += hr.bpm; gps.splitHrCount++; if (hr.bpm > hr.sessionMax) hr.sessionMax = hr.bpm; hr.sessionSource = hr.source; }
-    updateGpsUI();
-  }, 1000);
-  gps.watchId = navigator.geolocation.watchPosition(pos => {
-    const { latitude, longitude, accuracy, altitude, speed } = pos.coords;
-    document.getElementById("gps-signal-badge").textContent = "GPS ±" + Math.round(accuracy) + "m";
-    if (accuracy > 45) return;
-    const ll = [latitude, longitude];
-    if (gps.lastCoords) {
-      const d = haversineKm(gps.lastCoords[0], gps.lastCoords[1], latitude, longitude);
-      if (d >= 0.004 && d < 0.25) {
-        gps.distanceKm += d; gps.lastMoveTime = Date.now(); gps.currentSpeedKmh = (speed && speed > 0) ? speed * 3.6 : d * 1800;
-        if (altitude !== null && gps.lastAlt !== null && (altitude - gps.lastAlt) > 1.5 && (altitude - gps.lastAlt) < 25) gps.elevGain += (altitude - gps.lastAlt);
-        gps.path.push(ll); gps.pointsDetailed.push({ lat: latitude, lon: longitude, ele: altitude || 0, time: new Date().toISOString(), hr: hr.bpm || 0 }); gps.polyline?.setLatLngs(gps.path);
-        if (Math.floor(gps.distanceKm) > gps.lastSplitKm) {
-          gps.lastSplitKm = Math.floor(gps.distanceKm); const sd = gps.elapsedSec - gps.lastSplitSec; gps.lastSplitSec = gps.elapsedSec;
-          const sh = gps.splitHrCount > 0 ? Math.round(gps.splitHrSum / gps.splitHrCount) : null; gps.splitHrSum = 0; gps.splitHrCount = 0;
-          gps.splits.push({ km: gps.lastSplitKm, pace: formatPace(sd), avgHr: sh }); playBeep(1040, 0.18); vibrate([120,60,120]); showToast(`Km ${gps.lastSplitKm}: ${formatPace(sd)}/km`);
+// DETECTOR AUTOMÁTICO DE NUEVA VERSIÓN (PWA UPDATE)
+    if ('serviceWorker' in navigator) {
+      let newWorker = null;
+      navigator.serviceWorker.register('./sw.js').then(reg => {
+        setInterval(() => reg.update(), 60000);
+        if (reg.waiting) {
+          newWorker = reg.waiting;
+          document.getElementById('app-update-banner')?.classList.remove('hidden');
         }
-      }
-    } else { gps.path.push(ll); gps.pointsDetailed.push({ lat: latitude, lon: longitude, ele: altitude || 0, time: new Date().toISOString(), hr: hr.bpm || 0 }); }
-    if (altitude !== null) gps.lastAlt = altitude;
-    gps.lastCoords = ll; gps.marker?.setLatLng(ll); gps.map?.panTo(ll); updateGpsUI();
-  }, () => showToast("Buscando satélites GPS..."), { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 });
-  updateGpsUI();
-});
-document.getElementById("btn-gps-finish")?.addEventListener("click", () => {
-  stopGpsTracking();
-  const dur = Math.max(15, gps.elapsedSec), kcal = Math.max(5, calcGpsCalories());
-  const avgHR = hr.sessionCount > 0 ? Math.round(hr.sessionSum / hr.sessionCount) : null, maxHR = hr.sessionMax > 0 ? hr.sessionMax : null;
-  const avgPace = gps.distanceKm >= 0.03 ? formatPace(dur / gps.distanceKm) : "--:--";
-  state.workouts.unshift({ date: getTodayISO(), title: `${({walk:"Caminata GPS",jog:"Trote GPS",run:"Carrera GPS",bike:"Ciclismo GPS"})[gps.mode] || "Ruta GPS"} · ${gps.distanceKm.toFixed(2)} km`, durationSec: dur, calories: kcal, avgHR, maxHR, hrSource: hr.sessionSource || "N/A", distanceKm: Number(gps.distanceKm.toFixed(2)), avgPace, elevGain: Math.round(gps.elevGain), splits: gps.splits, gpsPath: gps.path, pointsDetailed: gps.pointsDetailed });
-  saveState(); renderTrain(); document.getElementById("gps-player").classList.add("hidden"); playBeep(1040, 0.3); vibrate([150,80,250]); showToast(`Guardado: ${gps.distanceKm.toFixed(2)} km · +${kcal} kcal`);
-});
-document.getElementById("history-sessions-list")?.addEventListener("click", e => {
-  const btn = e.target.closest(".btn-view-strava"); if (!btn) return;
-  const wk = state.workouts[Number(btn.dataset.idx)]; if (!wk?.gpsPath?.length) return;
-  selectedGpxWorkout = wk;
-  document.getElementById("hmap-title").textContent = wk.title;
-  document.getElementById("hmap-stats").innerHTML = `<div><span class="text-slate-400 block">Ritmo</span><strong class="text-sky-300">${wk.avgPace||"--:--"}/km</strong></div><div><span class="text-slate-400 block">Calorías</span><strong class="text-amber-300">${wk.calories} kcal</strong></div><div><span class="text-slate-400 block">Pulso</span><strong class="text-rose-300">${wk.avgHR||"--"}/${wk.maxHR||"--"}</strong></div>`;
-  document.getElementById("history-map-modal").classList.remove("hidden");
-  setTimeout(() => {
-    if (histMap) { histMap.remove(); histMap = null; }
+        reg.addEventListener('updatefound', () => {
+          newWorker = reg.installing;
+          newWorker?.addEventListener('statechange', () => {
+            if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+              document.getElementById('app-update-banner')?.classList.remove('hidden');
+            }
+          });
+        });
+      }).catch(() => {});
 
-    if (typeof L !== "undefined") { histMap = L.map("history-map-canvas", { zoomControl: false }); L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", { maxZoom: 19 }).addTo(histMap); const ln = L.polyline(wk.gpsPath, { color: "#f97316", weight: 5 }).addTo(histMap); L.circleMarker(wk.gpsPath.at(0), { radius: 6, color: "#38bdf8", fillOpacity: 1 }).addTo(histMap); L.circleMarker(wk.gpsPath.at(-1), { radius: 6, color: "#ef4444", fillOpacity: 1 }).addTo(histMap); histMap.fitBounds(ln.getBounds(), { padding: new Array(20, 20) }); }
-  }, 150);
-});
-document.getElementById("hmap-export-gpx")?.addEventListener("click", () => {
-  if (!selectedGpxWorkout) return;
-  const pts = selectedGpxWorkout.pointsDetailed?.length ? selectedGpxWorkout.pointsDetailed : selectedGpxWorkout.gpsPath.map(p => ({ lat: p.at(0), lon: p.at(1), ele: 0, time: new Date().toISOString() }));
-  const trk = pts.map(p => "\x3ctrkpt lat=\"" + p.lat + "\" lon=\"" + p.lon + "\"\x3e\x3cele\x3e" + (p.ele||0) + "\x3c/ele\x3e\x3ctime\x3e" + p.time + "\x3c/time\x3e\x3c/trkpt\x3e").join("");
-  const gpx = "\x3c?xml version=\"1.0\" encoding=\"UTF-8\"?\x3e\x3cgpx version=\"1.1\" creator=\"CalisteniaPro\"\x3e\x3ctrk\x3e\x3cname\x3e" + selectedGpxWorkout.title + "\x3c/name\x3e\x3ctrkseg\x3e" + trk + "\x3c/trkseg\x3e\x3c/trk\x3e\x3c/gpx\x3e";
-  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([gpx], { type: "application/gpx+xml" })); a.download = `ruta-${selectedGpxWorkout.date}.gpx`; document.body.appendChild(a); a.click(); a.remove(); showToast("Archivo .GPX descargado");
-});
-document.getElementById("hmap-close")?.addEventListener("click", () => document.getElementById("history-map-modal").classList.add("hidden"));
+      document.getElementById('btn-apply-update')?.addEventListener('click', () => {
+        if (newWorker) newWorker.postMessage('SKIP_WAITING');
+        setTimeout(() => window.location.reload(), 200);
+      });
+
+      let refreshing = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!refreshing) { refreshing = true; window.location.reload(); }
+      });
+    }
+    
 
 
-    if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }
 </script>
-</body>
+  
+  
+<script src="./gps.js"></script></body>
 </html>
+
+
+
+
+
+
+
+
+
 
 
 
