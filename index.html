@@ -1123,7 +1123,7 @@
         redirect_uri: redirectUri,
         code_challenge_method: 'S256',
         code_challenge: challenge,
-        scope: 'user-read-private user-read-email user-read-playback-state user-modify-playback-state user-read-currently-playing playlist-read-private playlist-read-collaborative',
+        scope: 'user-read-private user-read-email streaming user-read-email user-read-private user-read-playback-state user-modify-playback-state user-read-currently-playing playlist-read-private playlist-read-collaborative',
       });
       window.location.href = `https://accounts.spotify.com/authorize?${params.toString()}`;
     });
@@ -1856,44 +1856,88 @@
 
 
 
-// DETECTOR AUTOMÁTICO DE NUEVA VERSIÓN (PWA UPDATE)
+</script>
+  <script src="./gps.js"></script>
+
+<div id="gps-player" style="display:none;position:fixed;inset:0;z-index:9999;background:#0b0f14;flex-direction:column;max-width:448px;margin:auto"><div style="padding:12px 16px;border-bottom:1px solid #24303e;background:#141b23;display:flex;align-items:center;justify-content:space-between"><button id="btn-close-gps" style="width:36px;height:36px;border-radius:12px;background:#1b2530;color:#fff;font-weight:bold">←</button><div style="text-align:center"><span id="gps-mode-badge" style="padding:4px 12px;border-radius:999px;font-size:12px;font-weight:900">CAMINATA GPS</span><p id="gps-mode-sub" style="font-size:10px;color:#94a3b8;margin-top:2px"></p></div><span id="gps-signal-badge" style="padding:4px 8px;border-radius:8px;background:#1b2530;font-size:10px;color:#94a3b8">GPS --</span></div><div style="flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px"><div id="gps-map" style="width:100%;height:200px;border-radius:16px;background:#141b23;border:1px solid #24303e;z-index:1"></div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center"><div style="background:#141b23;border:1px solid #24303e;border-radius:16px;padding:10px"><span style="font-size:9px;color:#94a3b8;display:block">DISTANCIA</span><span id="gps-dist-val" style="font-size:24px;font-weight:900;color:#fff">0.00</span><span style="font-size:10px;color:#94a3b8"> km</span></div><div style="background:#141b23;border:1px solid #24303e;border-radius:16px;padding:10px"><span style="font-size:9px;color:#94a3b8;display:block">TIEMPO</span><span id="gps-time-val" style="font-size:24px;font-weight:900;color:#fff">00:00</span></div><div style="background:#141b23;border:1px solid #24303e;border-radius:16px;padding:10px"><span id="gps-primary-metric-lbl" style="font-size:9px;color:#94a3b8;display:block">RITMO</span><span id="gps-pace-val" style="font-size:24px;font-weight:900;color:#38bdf8">--:--</span><span id="gps-primary-metric-unit" style="font-size:10px;color:#94a3b8"> /km</span></div></div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center"><div style="background:#141b23;border:1px solid #24303e;border-radius:12px;padding:8px"><span style="font-size:9px;color:#94a3b8;display:block">PULSO</span><span id="gps-hr-live" style="font-size:14px;font-weight:900;color:#fb7185">--</span></div><div style="background:#141b23;border:1px solid #24303e;border-radius:12px;padding:8px"><span style="font-size:9px;color:#94a3b8;display:block">CALORÍAS</span><span id="gps-kcal-val" style="font-size:14px;font-weight:900;color:#fcd34d">0</span></div><div style="background:#141b23;border:1px solid #24303e;border-radius:12px;padding:8px"><span style="font-size:9px;color:#94a3b8;display:block">KM/H</span><span id="gps-speed-val" style="font-size:14px;font-weight:900;color:#fff">0.0</span></div><div style="background:#141b23;border:1px solid #24303e;border-radius:12px;padding:8px"><span style="font-size:9px;color:#94a3b8;display:block">ELEV +</span><span id="gps-elev-val" style="font-size:14px;font-weight:900;color:#6ee7b7">0m</span></div></div></div><div style="padding:12px 16px;border-top:1px solid #24303e;background:#141b23;display:grid;grid-template-columns:1fr 1fr;gap:8px"><button id="btn-gps-toggle" style="height:48px;border-radius:12px;background:#10b981;color:#000;font-weight:900;font-size:14px">INICIAR RUTA</button><button id="btn-gps-finish" style="height:48px;border-radius:12px;background:#1b2530;border:1px solid #24303e;color:#fff;font-weight:800;font-size:12px">GUARDAR SESIÓN</button></div></div>
+
+  <script src="./spotify-player.js">
+
+    // DETECTOR INTELIGENTE DE ACTUALIZACIONES (AHORA / MÁS TARDE / AUTO AL REABRIR)
     if ('serviceWorker' in navigator) {
-      let newWorker = null;
+      let waitingWorker = null;
+      const modal = document.getElementById('app-update-modal');
+      const pill = document.getElementById('btn-upd-pill');
+
+      function applyUpdateNow() {
+        localStorage.removeItem('calistenia_update_deferred');
+        if (waitingWorker) waitingWorker.postMessage('SKIP_WAITING');
+        setTimeout(() => window.location.reload(), 250);
+      }
+
+      function handleWaitingWorker(worker) {
+        waitingWorker = worker;
+        // Si el usuario habia elegido "Mas tarde" en la sesion anterior, actualizar automaticamente al reabrir
+        if (localStorage.getItem('calistenia_update_deferred') === '1') {
+          applyUpdateNow();
+        } else {
+          if (modal) modal.style.display = 'flex';
+        }
+      }
+
       navigator.serviceWorker.register('./sw.js').then(reg => {
         setInterval(() => reg.update(), 60000);
-        if (reg.waiting) {
-          newWorker = reg.waiting;
-          document.getElementById('app-update-banner')?.classList.remove('hidden');
-        }
+        if (reg.waiting) handleWaitingWorker(reg.waiting);
         reg.addEventListener('updatefound', () => {
-          newWorker = reg.installing;
-          newWorker?.addEventListener('statechange', () => {
-            if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-              document.getElementById('app-update-banner')?.classList.remove('hidden');
+          const nw = reg.installing;
+          nw?.addEventListener('statechange', () => {
+            if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+              handleWaitingWorker(nw);
             }
           });
         });
       }).catch(() => {});
 
-      document.getElementById('btn-apply-update')?.addEventListener('click', () => {
-        if (newWorker) newWorker.postMessage('SKIP_WAITING');
-        setTimeout(() => window.location.reload(), 200);
+      document.getElementById('btn-upd-now')?.addEventListener('click', applyUpdateNow);
+
+      document.getElementById('btn-upd-later')?.addEventListener('click', () => {
+        localStorage.setItem('calistenia_update_deferred', '1');
+        if (modal) modal.style.display = 'none';
+        if (pill) pill.style.display = 'block';
       });
+
+      pill?.addEventListener('click', applyUpdateNow);
 
       let refreshing = false;
       navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (!refreshing) { refreshing = true; window.location.reload(); }
       });
     }
-    
-
-
 </script>
-  <script src="./gps.js"></script>
 
-<div id="gps-player" style="display:none;position:fixed;inset:0;z-index:9999;background:#0b0f14;flex-direction:column;max-width:448px;margin:auto"><div style="padding:12px 16px;border-bottom:1px solid #24303e;background:#141b23;display:flex;align-items:center;justify-content:space-between"><button id="btn-close-gps" style="width:36px;height:36px;border-radius:12px;background:#1b2530;color:#fff;font-weight:bold">←</button><div style="text-align:center"><span id="gps-mode-badge" style="padding:4px 12px;border-radius:999px;font-size:12px;font-weight:900">CAMINATA GPS</span><p id="gps-mode-sub" style="font-size:10px;color:#94a3b8;margin-top:2px"></p></div><span id="gps-signal-badge" style="padding:4px 8px;border-radius:8px;background:#1b2530;font-size:10px;color:#94a3b8">GPS --</span></div><div style="flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px"><div id="gps-map" style="width:100%;height:200px;border-radius:16px;background:#141b23;border:1px solid #24303e;z-index:1"></div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center"><div style="background:#141b23;border:1px solid #24303e;border-radius:16px;padding:10px"><span style="font-size:9px;color:#94a3b8;display:block">DISTANCIA</span><span id="gps-dist-val" style="font-size:24px;font-weight:900;color:#fff">0.00</span><span style="font-size:10px;color:#94a3b8"> km</span></div><div style="background:#141b23;border:1px solid #24303e;border-radius:16px;padding:10px"><span style="font-size:9px;color:#94a3b8;display:block">TIEMPO</span><span id="gps-time-val" style="font-size:24px;font-weight:900;color:#fff">00:00</span></div><div style="background:#141b23;border:1px solid #24303e;border-radius:16px;padding:10px"><span id="gps-primary-metric-lbl" style="font-size:9px;color:#94a3b8;display:block">RITMO</span><span id="gps-pace-val" style="font-size:24px;font-weight:900;color:#38bdf8">--:--</span><span id="gps-primary-metric-unit" style="font-size:10px;color:#94a3b8"> /km</span></div></div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center"><div style="background:#141b23;border:1px solid #24303e;border-radius:12px;padding:8px"><span style="font-size:9px;color:#94a3b8;display:block">PULSO</span><span id="gps-hr-live" style="font-size:14px;font-weight:900;color:#fb7185">--</span></div><div style="background:#141b23;border:1px solid #24303e;border-radius:12px;padding:8px"><span style="font-size:9px;color:#94a3b8;display:block">CALORÍAS</span><span id="gps-kcal-val" style="font-size:14px;font-weight:900;color:#fcd34d">0</span></div><div style="background:#141b23;border:1px solid #24303e;border-radius:12px;padding:8px"><span style="font-size:9px;color:#94a3b8;display:block">KM/H</span><span id="gps-speed-val" style="font-size:14px;font-weight:900;color:#fff">0.0</span></div><div style="background:#141b23;border:1px solid #24303e;border-radius:12px;padding:8px"><span style="font-size:9px;color:#94a3b8;display:block">ELEV +</span><span id="gps-elev-val" style="font-size:14px;font-weight:900;color:#6ee7b7">0m</span></div></div></div><div style="padding:12px 16px;border-top:1px solid #24303e;background:#141b23;display:grid;grid-template-columns:1fr 1fr;gap:8px"><button id="btn-gps-toggle" style="height:48px;border-radius:12px;background:#10b981;color:#000;font-weight:900;font-size:14px">INICIAR RUTA</button><button id="btn-gps-finish" style="height:48px;border-radius:12px;background:#1b2530;border:1px solid #24303e;color:#fff;font-weight:800;font-size:12px">GUARDAR SESIÓN</button></div></div>
+    <!-- GESTOR INTELIGENTE DE ACTUALIZACIONES -->
+    <div id="app-update-modal" style="display:none;position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,0.8);align-items:center;justify-content:center;padding:16px">
+      <div style="width:100%;max-width:340px;background:#141b23;border:1px solid #10b981;border-radius:20px;padding:20px;text-align:center;box-shadow:0 20px 40px rgba(0,0,0,0.6)">
+        <div style="font-size:32px;margin-bottom:8px">🚀</div>
+        <h3 style="color:#fff;font-size:16px;font-weight:900;margin-bottom:6px">Nueva actualización disponible</h3>
+        <p style="color:#94a3b8;font-size:12px;line-height:1.4;margin-bottom:16px">Hay mejoras listas para Calistenia Pro. Tus entrenamientos, peso y Spotify se conservan intactos.</p>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <button id="btn-upd-later" style="height:42px;border-radius:12px;background:#1b2530;border:1px solid #24303e;color:#cbd5e1;font-weight:700;font-size:12px">Más tarde</button>
+          <button id="btn-upd-now" style="height:42px;border-radius:12px;background:#10b981;color:#000;font-weight:900;font-size:12px">Actualizar ahora</button>
+        </div>
+      </div>
+    </div>
+
+    <button id="btn-upd-pill" style="display:none;position:fixed;top:12px;right:12px;z-index:9990;background:#10b981;color:#000;border:none;border-radius:999px;padding:6px 12px;font-size:11px;font-weight:900;box-shadow:0 4px 12px rgba(16,185,129,0.4)">🔄 Actualizar app</button>
+
+  <script src="./hr-real.js"></script>
+  <script src="./pro-features.js"></script>
 </body>
 </html>
+
+
+
+
 
 
 
