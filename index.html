@@ -86,74 +86,11 @@
     }
     .toast-animate { animation: toastIn 0.2s ease-out forwards; }
   </style>
-  
+<link rel='stylesheet' href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'/><script src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'></script>  
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
   
   
   <style>.leaflet-control-attribution{display:none!important;}</style>
-<link rel="stylesheet" href="https://unpkg.com" />
-<script src="https://unpkg.com"></script>
-
-
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<style id="pro-clean-theme">
-  body {
-    background: #070a0e !important;
-    color: #f8fafc !important;
-    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif !important;
-    -webkit-tap-highlight-color: transparent;
-  }
-
-  @media (display-mode: standalone) { #btn-install { display: none !important; } }
-
-  /* Superficies limpias sin bordes gruesos (estilo Whoop / Apple Fitness) */
-  main section, main > div > div[class*="bg-"] {
-    background: rgba(18, 23, 31, 0.72) !important;
-    border: 1px solid rgba(255, 255, 255, 0.045) !important;
-    border-radius: 24px !important;
-    box-shadow: none !important;
-  }
-
-  /* Sub-tarjetas internas ultra-sutiles */
-  main section div[class*="bg-"], main > div > div div[class*="bg-"] {
-    background: rgba(255, 255, 255, 0.03) !important;
-    border: none !important;
-    border-radius: 16px !important;
-  }
-
-  /* Boton principal Calistenia limpio y luminoso */
-  #btn-start-calisthenics, button[onclick*="startWorkout"] {
-    background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
-    color: #03150e !important;
-    border: none !important;
-    border-radius: 18px !important;
-    box-shadow: 0 10px 28px rgba(16, 185, 129, 0.25) !important;
-    font-weight: 900 !important;
-    letter-spacing: 0.8px !important;
-  }
-
-  /* Los 4 botones GPS en estilo minimalista oscuro con acento sutil */
-  #gps-modes-grid button {
-    background: rgba(255, 255, 255, 0.035) !important;
-    border: 1px solid rgba(255, 255, 255, 0.06) !important;
-    border-radius: 16px !important;
-    color: #e2e8f0 !important;
-    font-weight: 800 !important;
-    letter-spacing: 0.4px;
-  }
-  #gps-modes-grid button:active {
-    background: rgba(16, 185, 129, 0.14) !important;
-    border-color: rgba(16, 185, 129, 0.4) !important;
-  }
-
-  /* Navegacion inferior minimalista */
-  nav {
-    background: rgba(7, 10, 14, 0.92) !important;
-    backdrop-filter: blur(16px);
-    border-top: 1px solid rgba(255, 255, 255, 0.05) !important;
-  }
-</style>
 </head>
 <body class="min-h-screen bg-appbg text-slate-100 antialiased">
 
@@ -189,7 +126,6 @@
           <img id="header-spotify-avatar" class="w-4 h-4 rounded-full object-cover hidden shrink-0" alt="Spotify" />
           <span id="header-spotify-label" class="truncate">Spotify</span>
         </button>
-            <button id="btn-manual-check-upd" type="button" onclick="checkServerUpdate(this)" style="padding:4px 10px;border-radius:999px;background:#1b2530;border:1px solid #10b981;color:#6ee7b7;font-size:11px;font-weight:800;cursor:pointer" title="Buscar actualización" style="width:28px;height:28px;border-radius:999px;background:#1b2530;border:1px solid #10b981;color:#6ee7b7;font-size:13px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer">🔄</button>
 
         <button id="btn-install-pwa" title="Instalar aplicación"
           class="px-2 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-[10px] font-extrabold text-emerald-300 active:scale-95 transition">
@@ -1099,7 +1035,7 @@
       plb.className = `px-1.5 py-0.5 rounded text-[10px] font-black ${z.badge}`;
 
       document.getElementById('panel-hr-status').textContent = isBLE ? `Conectada: ${hr.deviceName}` : (isSim ? 'Simulando FC en vivo' : 'Banda desconectada');
-      document.getElementById('player-hr-source').textContent = isBLE ? `${hr.deviceName} · BLE` : (isSim ? 'Banda desconectada' : 'Sin banda conectada');
+      document.getElementById('player-hr-source').textContent = isBLE ? `${hr.deviceName} · BLE` : (isSim ? 'Simulación activa' : 'Sin banda conectada');
 
       const batEl = document.getElementById('panel-battery-badge');
       if (isBLE && hr.battery !== null) {
@@ -1923,7 +1859,61 @@
 </script>
   <script src="./gps.js"></script>
 
-<div id="gps-player" style="display:none;position:fixed;inset:0;z-index:9999;background:#0b0f14;flex-direction:column;max-width:480px;margin:auto;overflow:hidden"><!-- MAPA FULLSCREEN DE FONDO --><div id="gps-map" style="position:absolute;inset:0;width:100%;height:100%;z-index:1"></div><!-- BARRA SUPERIOR FLOTANTE TRANSPARENTE --><div style="position:relative;z-index:10;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;background:linear-gradient(180deg,rgba(11,15,20,0.92) 0%,rgba(11,15,20,0) 100%)"><button id="btn-close-gps" type="button" style="width:38px;height:38px;border-radius:999px;background:rgba(20,27,35,0.9);border:1px solid rgba(255,255,255,0.12);color:#fff;font-weight:900;font-size:16px">←</button><div style="text-align:center"><span id="gps-mode-badge" style="padding:4px 12px;border-radius:999px;font-size:11px;font-weight:900;letter-spacing:0.5px">CAMINATA GPS</span><p id="gps-mode-sub" style="font-size:10px;color:#cbd5e1;margin-top:2px;text-shadow:0 1px 4px #000"></p></div><span id="gps-signal-badge" style="padding:5px 10px;border-radius:999px;background:rgba(20,27,35,0.9);border:1px solid rgba(255,255,255,0.12);font-size:10px;font-weight:800;color:#6ee7b7">GPS --</span></div><!-- CONTROLES FLOTANTES DERECHA (VOZ, CAPA MAPA, CENTRAR) --><div id="gps-floating-tools" style="position:relative;z-index:10;margin-left:auto;margin-right:14px;margin-top:4px;display:flex;flex-direction:column;gap:8px"><button id="btn-voice-toggle" type="button" style="background:rgba(20,27,35,0.92);color:#6ee7b7;border:1px solid rgba(255,255,255,0.15);border-radius:999px;padding:7px 12px;font-size:11px;font-weight:800;box-shadow:0 4px 12px rgba(0,0,0,0.4)">🔊 Voz</button><button id="btn-map-style" type="button" style="background:rgba(20,27,35,0.92);color:#fff;border:1px solid rgba(255,255,255,0.15);border-radius:999px;padding:7px 12px;font-size:11px;font-weight:800;box-shadow:0 4px 12px rgba(0,0,0,0.4)">🛰️ Híbrido</button><button id="btn-recenter-gps" type="button" style="background:rgba(20,27,35,0.92);color:#fc4c02;border:1px solid rgba(255,255,255,0.15);border-radius:999px;padding:7px 12px;font-size:11px;font-weight:900;box-shadow:0 4px 12px rgba(0,0,0,0.4)">🎯 Centrar</button></div><!-- PANEL INFERIOR FLOTANTE ESTILO STRAVA (BOTTOM SHEET) --><div style="position:relative;z-index:10;margin-top:auto;background:rgba(15,20,27,0.96);backdrop-filter:blur(12px);border-top:1px solid rgba(255,255,255,0.1);border-radius:26px 26px 0 0;padding:14px 18px 20px;box-shadow:0 -10px 30px rgba(0,0,0,0.7)"><div style="width:36px;height:4px;background:#334155;border-radius:999px;margin:0 auto 10px"></div><!-- METRICA GIGANTE PRINCIPAL --><div style="text-align:center;padding-bottom:10px;border-bottom:1px solid #1e293b"><span style="font-size:10px;font-weight:800;letter-spacing:1.2px;color:#94a3b8;text-transform:uppercase">DISTANCIA (KM)</span><div id="gps-dist-val" style="font-size:52px;line-height:1.05;font-weight:900;color:#fff;letter-spacing:-1px;font-variant-numeric:tabular-nums">0.00</div><span id="gps-autopause-pill" style="display:none;margin-top:4px;padding:2px 10px;border-radius:999px;background:rgba(251,191,36,0.18);color:#fbbf24;font-size:10px;font-weight:900">⏸ AUTO-PAUSA ACTIVA</span></div><!-- FILA 2: TIEMPO Y RITMO / VEL MEDIA --><div style="display:grid;grid-template-columns:1fr 1fr;padding:10px 0;border-bottom:1px solid #1e293b;text-align:center"><div style="border-right:1px solid #1e293b"><span style="font-size:10px;font-weight:800;color:#94a3b8;display:block">TIEMPO</span><span id="gps-time-val" style="font-size:26px;font-weight:900;color:#fff;font-variant-numeric:tabular-nums">00:00</span></div><div><span id="gps-primary-metric-lbl" style="font-size:10px;font-weight:800;color:#94a3b8;display:block">RITMO PROMEDIO</span><div><span id="gps-pace-val" style="font-size:26px;font-weight:900;color:#fc4c02;font-variant-numeric:tabular-nums">--:--</span><span id="gps-primary-metric-unit" style="font-size:11px;color:#94a3b8"> /km</span></div></div></div><!-- FILA 3: PULSO, CALORIAS, KM/H, ELEVACION --><div style="display:grid;grid-template-columns:repeat(4,1fr);padding:10px 0 14px;text-align:center"><div><span style="font-size:9px;color:#94a3b8;display:block">PULSO</span><strong id="gps-hr-live" style="font-size:14px;color:#fb7185">--</strong></div><div><span style="font-size:9px;color:#94a3b8;display:block">CALORÍAS</span><strong id="gps-kcal-val" style="font-size:14px;color:#fcd34d">0</strong></div><div><span style="font-size:9px;color:#94a3b8;display:block">KM/H</span><strong id="gps-speed-val" style="font-size:14px;color:#fff">0.0</strong></div><div><span style="font-size:9px;color:#94a3b8;display:block">ELEV +</span><strong id="gps-elev-val" style="font-size:14px;color:#6ee7b7">0m</strong></div></div><!-- PARCIALES COMPACTOS --><div id="strava-splits-card" style="display:none;max-height:84px;overflow-y:auto;margin-bottom:12px;background:#0b0f14;border:1px solid #1e293b;border-radius:12px;padding:8px"><div style="font-size:9px;font-weight:900;color:#fc4c02;text-transform:uppercase;margin-bottom:4px">⚡ Parciales por Km</div><div id="strava-splits-rows" style="display:flex;flex-direction:column;gap:4px;font-size:11px"></div></div><!-- BOTONES CIRCULARES ESTILO STRAVA --><div style="display:flex;align-items:center;justify-content:center;gap:18px"><button id="btn-gps-toggle" type="button" style="width:74px;height:74px;border-radius:999px;background:#fc4c02;color:#fff;border:none;font-weight:900;font-size:12px;letter-spacing:0.5px;box-shadow:0 8px 24px rgba(252,76,2,0.45)">INICIAR</button><button id="btn-gps-finish" type="button" style="height:48px;padding:0 20px;border-radius:999px;background:#1e293b;border:1px solid #334155;color:#fff;font-weight:900;font-size:12px;letter-spacing:0.5px">🏁 FINALIZAR</button></div></div></div>
+<div id="gps-player" style="display:none;position:fixed;inset:0;z-index:9999;background:#0b0f14;flex-direction:column;max-width:448px;margin:auto"><div style="padding:12px 16px;border-bottom:1px solid #24303e;background:#141b23;display:flex;align-items:center;justify-content:space-between"><button id="btn-close-gps" style="width:36px;height:36px;border-radius:12px;background:#1b2530;color:#fff;font-weight:bold">←</button><div style="text-align:center"><span id="gps-mode-badge" style="padding:4px 12px;border-radius:999px;font-size:12px;font-weight:900">CAMINATA GPS</span><p id="gps-mode-sub" style="font-size:10px;color:#94a3b8;margin-top:2px"></p></div><span id="gps-signal-badge" style="padding:4px 8px;border-radius:8px;background:#1b2530;font-size:10px;color:#94a3b8">GPS --</span></div><div style="flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px"><div id="gps-map" style="width:100%;height:200px;border-radius:16px;background:#141b23;border:1px solid #24303e;z-index:1"></div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center"><div style="background:#141b23;border:1px solid #24303e;border-radius:16px;padding:10px"><span style="font-size:9px;color:#94a3b8;display:block">DISTANCIA</span><span id="gps-dist-val" style="font-size:24px;font-weight:900;color:#fff">0.00</span><span style="font-size:10px;color:#94a3b8"> km</span></div><div style="background:#141b23;border:1px solid #24303e;border-radius:16px;padding:10px"><span style="font-size:9px;color:#94a3b8;display:block">TIEMPO</span><span id="gps-time-val" style="font-size:24px;font-weight:900;color:#fff">00:00</span></div><div style="background:#141b23;border:1px solid #24303e;border-radius:16px;padding:10px"><span id="gps-primary-metric-lbl" style="font-size:9px;color:#94a3b8;display:block">RITMO</span><span id="gps-pace-val" style="font-size:24px;font-weight:900;color:#38bdf8">--:--</span><span id="gps-primary-metric-unit" style="font-size:10px;color:#94a3b8"> /km</span></div></div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center"><div style="background:#141b23;border:1px solid #24303e;border-radius:12px;padding:8px"><span style="font-size:9px;color:#94a3b8;display:block">PULSO</span><span id="gps-hr-live" style="font-size:14px;font-weight:900;color:#fb7185">--</span></div><div style="background:#141b23;border:1px solid #24303e;border-radius:12px;padding:8px"><span style="font-size:9px;color:#94a3b8;display:block">CALORÍAS</span><span id="gps-kcal-val" style="font-size:14px;font-weight:900;color:#fcd34d">0</span></div><div style="background:#141b23;border:1px solid #24303e;border-radius:12px;padding:8px"><span style="font-size:9px;color:#94a3b8;display:block">KM/H</span><span id="gps-speed-val" style="font-size:14px;font-weight:900;color:#fff">0.0</span></div><div style="background:#141b23;border:1px solid #24303e;border-radius:12px;padding:8px"><span style="font-size:9px;color:#94a3b8;display:block">ELEV +</span><span id="gps-elev-val" style="font-size:14px;font-weight:900;color:#6ee7b7">0m</span></div></div></div><div style="padding:12px 16px;border-top:1px solid #24303e;background:#141b23;display:grid;grid-template-columns:1fr 1fr;gap:8px"><button id="btn-gps-toggle" style="height:48px;border-radius:12px;background:#10b981;color:#000;font-weight:900;font-size:14px">INICIAR RUTA</button><button id="btn-gps-finish" style="height:48px;border-radius:12px;background:#1b2530;border:1px solid #24303e;color:#fff;font-weight:800;font-size:12px">GUARDAR SESIÓN</button></div></div>
+
+  <script src="./spotify-player.js">
+
+    // DETECTOR INTELIGENTE DE ACTUALIZACIONES (AHORA / MÁS TARDE / AUTO AL REABRIR)
+    if ('serviceWorker' in navigator) {
+      let waitingWorker = null;
+      const modal = document.getElementById('app-update-modal');
+      const pill = document.getElementById('btn-upd-pill');
+
+      function applyUpdateNow() {
+        localStorage.removeItem('calistenia_update_deferred');
+        if (waitingWorker) waitingWorker.postMessage('SKIP_WAITING');
+        setTimeout(() => window.location.reload(), 250);
+      }
+
+      function handleWaitingWorker(worker) {
+        waitingWorker = worker;
+        // Si el usuario habia elegido "Mas tarde" en la sesion anterior, actualizar automaticamente al reabrir
+        if (localStorage.getItem('calistenia_update_deferred') === '1') {
+          applyUpdateNow();
+        } else {
+          if (modal) modal.style.display = 'flex';
+        }
+      }
+
+      navigator.serviceWorker.register('./sw.js').then(reg => {
+        setInterval(() => reg.update(), 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update(); });
+        if (reg.waiting) handleWaitingWorker(reg.waiting);
+        reg.addEventListener('updatefound', () => {
+          const nw = reg.installing;
+          nw?.addEventListener('statechange', () => {
+            if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+              handleWaitingWorker(nw);
+            }
+          });
+        });
+      }).catch(() => {});
+
+      document.getElementById('btn-upd-now')?.addEventListener('click', applyUpdateNow);
+
+      document.getElementById('btn-upd-later')?.addEventListener('click', () => {
+        localStorage.setItem('calistenia_update_deferred', '1');
+        if (modal) modal.style.display = 'none';
+        if (pill) pill.style.display = 'block';
+      });
+
+      pill?.addEventListener('click', applyUpdateNow);
+
+      let refreshing = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!refreshing) { refreshing = true; window.location.reload(); }
+      });
+    }
+</script>
 
     <!-- GESTOR INTELIGENTE DE ACTUALIZACIONES -->
     <div id="app-update-modal" style="display:none;position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,0.8);align-items:center;justify-content:center;padding:16px">
@@ -1942,53 +1932,8 @@
 
   <script src="./hr-real.js"></script>
   <script src="./pro-features.js"></script>
-<script>
-window.checkServerUpdate = async function(btn) {
-  var orig = btn.textContent;
-  btn.textContent = "⏳";
-  btn.disabled = true;
-  try {
-    if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
-      var reg = await navigator.serviceWorker.getRegistration();
-      if (reg) {
-        await reg.update();
-        setTimeout(function() {
-          var modal = document.getElementById("app-update-modal");
-          if (reg.waiting) {
-            if (modal) modal.style.display = "flex";
-            if (window.showToast) showToast("¡Nueva versión disponible!");
-          } else if (!reg.installing) {
-            if (window.showToast) showToast("✅ Ya tienes la última versión");
-          }
-          btn.textContent = orig;
-          btn.disabled = false;
-        }, 1500);
-        return;
-      }
-    }
-    window.location.reload(true);
-  } catch (e) {
-    btn.textContent = orig;
-    btn.disabled = false;
-    if (window.showToast) showToast("Sin conexión al servidor");
-  }
-};
-</script>
 </body>
 </html>
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 
