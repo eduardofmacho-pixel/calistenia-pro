@@ -13,19 +13,15 @@ window.openGpsMode = function(m) {
   window._g = { on: false, mode: m, sec: 0, km: 0, last: null, path: [], tid: null, wid: null };
 
   var p = document.getElementById("gps-player");
-  if (!p) { alert("Error: Falta el contenedor gps-player en index.html"); return; }
+  if (!p) return;
   p.style.display = "flex";
 
   var bd = document.getElementById("gps-mode-badge");
-  bd.textContent = cfg.t;
-  bd.style.color = cfg.c;
-  bd.style.background = cfg.bg;
+  bd.textContent = cfg.t; bd.style.color = cfg.c; bd.style.background = cfg.bg;
   document.getElementById("gps-mode-sub").textContent = cfg.s;
 
   var bt = document.getElementById("btn-gps-toggle");
-  bt.style.background = cfg.c;
-  bt.style.color = cfg.bk ? "#fff" : "#000";
-  bt.textContent = "INICIAR RUTA";
+  bt.style.background = cfg.c; bt.style.color = cfg.bk ? "#fff" : "#000"; bt.textContent = "INICIAR RUTA";
 
   document.getElementById("gps-primary-metric-lbl").textContent = cfg.bk ? "VEL. MEDIA" : "RITMO";
   document.getElementById("gps-primary-metric-unit").textContent = cfg.bk ? " km/h" : " /km";
@@ -36,26 +32,41 @@ window.openGpsMode = function(m) {
   document.getElementById("gps-speed-val").textContent = "0.0";
 
   if (!window._lmap && window.L) {
-    window._lmap = L.map("gps-map", { zoomControl: false }).setView([10.056, -84.433], 15);
+    window._lmap = L.map("gps-map", { zoomControl: false }).setView([10.056, -84.433], 16);
     L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19 }).addTo(window._lmap);
     window._lline = L.polyline([], { color: cfg.c, weight: 5 }).addTo(window._lmap);
-    window._lpin = L.circleMarker([10.056, -84.433], { radius: 7, color: "#fff", fillColor: cfg.c, fillOpacity: 1 }).addTo(window._lmap);
+    window._lpin = L.circleMarker([10.056, -84.433], { radius: 8, color: "#fff", fillColor: cfg.c, fillOpacity: 1 }).addTo(window._lmap);
   } else if (window._lline && window._lpin) {
-    window._lline.setStyle({ color: cfg.c });
-    window._lline.setLatLngs([]);
+    window._lline.setStyle({ color: cfg.c }); window._lline.setLatLngs([]);
     window._lpin.setStyle({ fillColor: cfg.c });
   }
   setTimeout(function() { if (window._lmap) window._lmap.invalidateSize(); }, 150);
+
+  if (navigator.geolocation) {
+    document.getElementById("gps-signal-badge").textContent = "Buscando GPS...";
+    if (window._previewWid) navigator.geolocation.clearWatch(window._previewWid);
+    window._previewWid = navigator.geolocation.watchPosition(function(pos) {
+      var ll = [pos.coords.latitude, pos.coords.longitude];
+      document.getElementById("gps-signal-badge").textContent = "GPS ±" + Math.round(pos.coords.accuracy) + "m";
+      if (window._lpin) window._lpin.setLatLng(ll);
+      if (window._lmap) window._lmap.setView(ll, 17);
+    }, function(err) {
+      document.getElementById("gps-signal-badge").textContent = "Permiso GPS req.";
+      if (window.showToast) showToast("Activa Ubicación en Chrome/Ajustes");
+    }, { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
+  }
 };
 
 document.addEventListener("click", function(e) {
   var id = e.target.id;
   if (id === "btn-close-gps") {
+    if (window._previewWid) { navigator.geolocation.clearWatch(window._previewWid); window._previewWid = null; }
     clearInterval(window._g.tid);
     if (window._g.wid) navigator.geolocation.clearWatch(window._g.wid);
     document.getElementById("gps-player").style.display = "none";
   }
   if (id === "btn-gps-toggle") {
+    if (window._previewWid) { navigator.geolocation.clearWatch(window._previewWid); window._previewWid = null; }
     var g = window._g, cfg = window._gm, bt = e.target;
     if (g.on) {
       g.on = false; clearInterval(g.tid);
@@ -98,7 +109,7 @@ document.addEventListener("click", function(e) {
         g.last = ll;
         if (window._lpin) window._lpin.setLatLng(ll);
         if (window._lmap) window._lmap.panTo(ll);
-      }, null, { enableHighAccuracy: true });
+      }, null, { enableHighAccuracy: true, maximumAge: 0 });
     }
   }
   if (id === "btn-gps-finish") {
@@ -118,13 +129,3 @@ document.addEventListener("click", function(e) {
     if (window.showToast) window.showToast("Guardado: " + g.km.toFixed(2) + " km");
   }
 });
-
-
-
-
-
-
-
-
-
-
