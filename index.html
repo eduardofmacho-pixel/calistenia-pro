@@ -1886,7 +1886,7 @@
       }
 
       navigator.serviceWorker.register('./sw.js').then(reg => {
-        setInterval(() => reg.update(), 60000);
+        setInterval(() => reg.update(), 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update(); });
         if (reg.waiting) handleWaitingWorker(reg.waiting);
         reg.addEventListener('updatefound', () => {
           const nw = reg.installing;
@@ -1934,6 +1934,7 @@
   <script src="./pro-features.js"></script>
 </body>
 </html>
+
 
 
 
